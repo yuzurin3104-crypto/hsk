@@ -186,6 +186,24 @@ function scene() {
 const petals = () => `<div class="petals" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="left:${(k * 37 + 5) % 100}%;animation-delay:${(k % 6) * .25}s;animation-duration:${3 + (k % 4) * .6}s"></i>`).join("")}</div>`;
 
 /* ---------- Màn: Lộ trình ---------- */
+// Thẻ đầu trang: trả lời ngay "bây giờ làm gì", cho thấy đã làm được tới đâu.
+function todayCard(P) {
+  const t = today(), ti = P.findIndex(p => iso(p.date) === t), p = P[ti >= 0 ? ti : t < iso(P[0].date) ? 0 : P.length - 1];
+  const st = S.steps[iso(p.date)] || {};
+  const steps = [["c", "study", "Học " + p.list.length + " thẻ từ"], ["t", "test", "Kiểm tra 20 câu"], ["w", "wday", "Tập viết"]];
+  const n = steps.filter(x => st[x[0]]).length, next = steps.find(x => !st[x[0]]), run = streak();
+  const week = [6, 5, 4, 3, 2, 1, 0].map(k => { const d = new Date(); d.setDate(d.getDate() - k); const L = S.log[iso(d)], on = L && (L.c || L.q || L.w);
+    return `<i class="${on ? "on" : ""}${k ? "" : " now"}"><b>${on ? "✓" : ""}</b>${WD[d.getDay()]}</i>`; }).join("");
+  return `<section class="card today-card">
+    ${S.seen ? "" : `<div class="intro"><b>Bạn mới vào?</b> Mỗi ngày chỉ cần bấm nút đỏ bên dưới, làm đủ 3 bước là xong. Muốn biết mình yếu chỗ nào thì <button class="linklike" data-act="tab" data-v="quiz">làm bài đánh giá</button> trước. <button class="linklike" data-act="seen">Đã hiểu</button></div>`}
+    <h3>${next ? "Việc hôm nay: bước " + (n + 1) + "/3" : "Xong việc hôm nay! 🎉"}</h3>
+    <div class="bar"><i style="width:${Math.round(n / 3 * 100)}%"></i></div>
+    ${next ? `<button class="btn primary big-go" data-act="${next[1]}" data-v="${p.d}">▶ ${next[2]}</button>`
+      : `<p style="margin:10px 0">Bạn đã học ${run} ngày liên tiếp. Mai quay lại để giữ chuỗi nhé.</p><button class="btn ghost big-go" data-act="tab" data-v="read">Còn hứng? Đọc một bài ngắn</button>`}
+    <div class="week">${week}</div>
+    <p class="mu" style="margin:8px 0 0;font-size:14px">${run ? "Chuỗi " + run + " ngày. " : "Học hôm nay để bắt đầu chuỗi ngày. "}<button class="linklike" data-act="phone">Học trên điện thoại hoặc máy khác?</button></p>
+  </section>`;
+}
 function viewPlan() {
   const P = plan(), t = today(), N = P.length;
   const ti = P.findIndex(p => iso(p.date) === t);
@@ -238,7 +256,7 @@ function viewPlan() {
     <textarea id="rs" rows="2" placeholder="Dán mã sao lưu vào đây"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="restore">Khôi phục</button><button class="btn ghost danger" data-act="reset">${V.resetArm ? "Bấm lần nữa để xóa hết" : "Xóa toàn bộ tiến độ"}</button></div></details>`;
 
-  return `${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${stats}${mile}${set}</div></div>`;
+  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${stats}${mile}${set}</div></div>`;
 }
 function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
@@ -367,7 +385,7 @@ function viewQuiz() {
       ${Q.wrong.length ? `<p class="mu">${Q.assess ? "Từ sai đã vào danh sách \"Hay sai\". Các câu sai xem bên dưới." : Q.lv ? "Xem lại các câu sai bên dưới." : "Các từ sai đã vào danh sách \"Hay sai\" để ôn lại."}</p>` : ""}</section>
       ${Q.assess ? reportView(Q) : ""}
       ${Q.wrong.length ? `<section class="card"><h3>${Q.assess ? "Câu và từ" : Q.lv ? "Câu" : "Từ"} trả lời sai</h3>${Q.wrong.map(x => typeof x[2] === "number" ? sentRow(x) : wordRow(x)).join("")}</section>` : ""}
-      <div class="row c"><button class="btn ghost" data-act="qre">Làm lại</button>${Q.wrong.some(x => typeof x[2] !== "number") ? `<button class="btn ghost" data-act="qwrong">Học lại từ sai</button>` : ""}<button class="btn primary" data-act="qnew">Bài khác</button></div>`;
+      <div class="row c">${Q.day && Q.idx != null ? `<button class="btn primary" data-act="wday" data-v="${Q.idx}">Bước tiếp: Tập viết →</button>` : ""}<button class="btn ghost" data-act="qre">Làm lại</button>${Q.wrong.some(x => typeof x[2] !== "number") ? `<button class="btn ghost" data-act="qwrong">Học lại từ sai</button>` : ""}<button class="btn primary" data-act="qnew">Bài khác</button></div>`;
   }
   const mode = Q.mode, ansd = Q.pick !== null, big = mode !== "hv";
   const body = isSentence(mode) || mode === "type" ? null : true;
@@ -676,6 +694,8 @@ const ACT = {
   test: v => { const p = plan()[+v]; startQuiz(p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
   wday: v => { const p = plan()[+v]; V.wl = p.list; V.wTitle = "Ngày " + (p.d + 1); V.wDay = iso(p.date); V.wi = 0; go("write"); },
   writeone: () => { V.wl = V.full; V.wi = Math.max(0, V.full.indexOf(V.deck[V.i])); V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
+  seen: () => { S.seen = 1; save(); render(); },
+  phone: () => { V.setOpen = true; render(); $("details.set").scrollIntoView(); },
   review: () => startDeck(dueList().slice(0, 40), "Ôn hôm nay"),
   weakstudy: () => { V.src = "weak"; startDeck(weakList(), "Từ hay sai"); },
   weaktest: () => { V.src = "weak"; startQuiz(weakList(), "Từ hay sai"); },
