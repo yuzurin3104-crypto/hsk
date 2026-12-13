@@ -10,11 +10,12 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `app.js`: toàn bộ logic. Mỗi màn có một hàm `viewX()` trả về HTML. Mọi nút dùng `data-act="tên"` và được xử lý trong object `ACT`. Hàm `render()` vẽ lại màn hiện tại.
 - `words.json`: `{ n: [HSK1,HSK2,HSK3,HSK4], o: [...] }`. `n` là chuẩn HSK 3.0, `o` là HSK 2.0. Mỗi từ có dạng `[chữ Hán, pinyin cách nhau bằng dấu cách, nghĩa Việt, nghĩa Anh]`. Nghĩa Việt đã được sửa tay nhiều chỗ, nên hãy sửa thẳng vào file này, không chạy lại công cụ sinh dữ liệu.
 - `grammar.json`: `{ "1": [[mẫu, câu ví dụ, nghĩa Việt], ...], ... "4": [...] }`
+- `sentences.json`: câu mẫu cho kiểu "Điền từ" và "Xếp câu": `{ "1": [[câu đã tách từ bằng dấu cách, nghĩa Việt, vị trí từ bị ẩn, [3 đáp án nhiễu], [trật tự khác được chấp nhận]], ...] }`. Đáp án nhiễu không được làm câu vẫn đúng.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**
 
 ## Quy tắc
-- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ.
+- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`.
 - Giữ code chạy được trên Safari iOS cũ, từ khoảng iOS 13: không dùng `?.`, `??` hay cú pháp quá mới.
 - Thư viện ngoài chỉ có hanzi-writer từ jsdelivr và font Google. Ngoài hai thứ đó không thêm phụ thuộc, không thêm bước build.
 - Trước khi kết thúc, kiểm tra trang ở khổ điện thoại (khoảng 390px) và máy tính (khoảng 1280px).
