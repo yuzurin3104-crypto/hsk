@@ -18,7 +18,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
@@ -219,8 +219,8 @@ function viewPlan() {
   const wN = Math.min(5, p.list.length), wl = weakList();
   const stepBtn = (k, act, label, sub, n) => `<button class="step ${st[k] ? "ok" : ""}" data-act="${act}" data-v="${p.d}"><span class="sn">${st[k] ? "✓" : n}</span><span class="st"><b>${label}</b><small>${sub}</small></span><span class="go">›</span></button>`;
 
-  const due = dueList().length;
-  const review = due ? `<section class="card due"><div><b>Ôn hôm nay · ${due} từ</b><small>Những từ đến hạn nhắc lại${due > 40 ? ", mỗi lượt 40 từ" : ""}</small></div><button class="btn primary" data-act="review">Ôn ngay</button></section>` : "";
+  const due = dueList().length, rv = reviewList().length;
+  const review = rv ? `<section class="card due"><div><b>Ôn từ cũ · ${rv} từ</b><small>Từ hay sai và từ đến hạn, mỗi lượt 8 từ${due ? ` · <button class="linklike" data-act="review">lật thẻ ${due} từ đến hạn</button>` : ""}</small></div><button class="btn primary" data-act="greview">🐼 Ôn ngay</button></section>` : "";
   const hero = `<section class="hero">
     <div class="hero-row"><div><div class="eyebrow">${rel} · ${fmtLong(p.date)}</div><h2>Ngày ${p.d + 1}<span class="of"> / ${N}</span></h2><span class="kind k-${p.k}">${NAME[p.k]} · ${p.list.length} từ</span></div>${ring(doneN / N, doneN + "/" + N, "ngày xong")}</div>
     ${p.g ? `<div class="gram"><span class="tag">Ngữ pháp hôm nay · HSK${p.g[0]}</span><b>${esc(p.g[1][0])}</b><span class="hz">${esc(p.g[1][1])}</span><span class="mu">${esc(p.g[1][2])}</span></div>` : ""}
@@ -299,7 +299,7 @@ function viewCard() {
 }
 
 /* ---------- Màn: Kiểm tra ---------- */
-const QM = { hv: ["Chữ → nghĩa", "Nhìn chữ Hán, chọn nghĩa"], vh: ["Nghĩa → chữ", "Đọc nghĩa, chọn chữ Hán"], listen: ["Nghe", "Nghe đọc, chọn chữ đúng"], py: ["Thanh điệu", "Chọn pinyin có dấu đúng"], type: ["Gõ từ", "Đọc nghĩa, gõ chữ Hán hoặc pinyin"], fill: ["Điền từ", "Chọn từ còn thiếu trong câu"], order: ["Xếp câu", "Chạm các từ theo đúng thứ tự"], hear: ["Nghe câu", "Nghe cả câu, chọn nghĩa đúng"], mock: ["Thi thử", "Nghe, điền từ, xếp câu trong một lượt"] };
+const QM = { hv: ["Chữ → nghĩa", "Nhìn chữ Hán, chọn nghĩa"], vh: ["Nghĩa → chữ", "Đọc nghĩa, chọn chữ Hán"], listen: ["Nghe", "Nghe đọc, chọn chữ đúng"], py: ["Thanh điệu", "Chọn pinyin có dấu đúng"], type: ["Gõ từ", "Đọc nghĩa, gõ chữ Hán hoặc pinyin"], fill: ["Điền từ", "Chọn từ còn thiếu trong câu"], order: ["Xếp câu", "Chạm các từ theo đúng thứ tự"], hear: ["Nghe câu", "Nghe cả câu, chọn nghĩa đúng"], mock: ["Trộn câu", "Nghe, điền từ, xếp câu trong một lượt"] };
 const isSentence = m => m === "fill" || m === "order" || m === "hear" || m === "mock";
 const isPunct = t => /^[，。？！]$/.test(t);
 const sentText = x => x[0].replace(/ /g, "");
@@ -322,8 +322,8 @@ const SKILLS = [
   { name: "Từ vựng", modes: ["hv", "vh"], weak: ["hv", "Mỗi ngày học một ít thẻ từ, làm mục “Ôn hôm nay” để khỏi quên, rồi luyện lại Chữ → nghĩa."], strong: ["type", "Tự nhớ ra từ mà không cần đáp án để chọn: luyện Gõ từ."] },
   { name: "Thanh điệu", modes: ["py"], weak: ["py", "Để ý màu thanh điệu trên chữ, bấm loa nghe rồi đọc nhại theo từng từ."], strong: ["listen", "Chuyển sang phân biệt bằng tai: luyện kiểu Nghe."] },
   { name: "Nghe", modes: ["listen", "hear"], weak: ["listen", "Nghe từng từ cho quen trước, rồi mới nghe cả câu. Có thể giảm tốc độ đọc trong Cài đặt."], strong: ["hear", "Tăng tốc độ đọc trong Cài đặt rồi luyện Nghe câu."] },
-  { name: "Dùng từ trong câu", modes: ["fill"], weak: ["fill", "Đọc lại mẫu câu ở mục Ngữ pháp, luyện Điền từ, câu nào sai thì đọc to cả câu."], strong: ["mock", "Thử sức với bài Thi thử."] },
-  { name: "Trật tự câu", modes: ["order"], weak: ["order", "Nhớ khung câu: ai – khi nào – ở đâu – làm gì. Luyện Xếp câu và xem mục Ngữ pháp."], strong: ["mock", "Thử sức với bài Thi thử."] }
+  { name: "Dùng từ trong câu", modes: ["fill"], weak: ["fill", "Đọc lại mẫu câu ở mục Ngữ pháp, luyện Điền từ, câu nào sai thì đọc to cả câu."], strong: ["mock", "Thử sức với kiểu Trộn câu hoặc Đề thi thử."] },
+  { name: "Trật tự câu", modes: ["order"], weak: ["order", "Nhớ khung câu: ai – khi nào – ở đâu – làm gì. Luyện Xếp câu và xem mục Ngữ pháp."], strong: ["mock", "Thử sức với kiểu Trộn câu hoặc Đề thi thử."] }
 ];
 const skillScore = score => SKILLS.map(s => s.modes.reduce((t, m) => { const p = score[m] || [0, 0]; return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]));
 const grade = r => r >= .8 ? ["good", "Điểm mạnh"] : r >= .5 ? ["mid", "Cần luyện thêm"] : ["low", "Điểm yếu"];
@@ -339,7 +339,7 @@ function reportView(Q) {
   const sc = skillScore(Q.score), prev = S.assess.filter(h => h && h.s && h.lv === Q.lv && h.std === S.std).slice(-2, -1)[0];
   const rows = SKILLS.map((k, i) => ({ k, ok: sc[i][0], n: sc[i][1], r: sc[i][0] / sc[i][1], old: prev && prev.s[i] && prev.s[i][1] ? prev.s[i][0] / prev.s[i][1] : null })).sort((a, b) => a.r - b.r);
   const todo = rows.filter(x => x.r < .8);
-  return `<section class="card"><h3>Điểm mạnh và điểm yếu</h3><p class="mu" style="margin:6px 0 0">${todo.length ? "Nên luyện trước: <b>" + todo.slice(0, 2).map(x => x.k.name).join(", ") + "</b>." : "Cả năm kỹ năng đều tốt. Hãy thử cấp cao hơn hoặc bài Thi thử."}</p>
+  return `<section class="card"><h3>Điểm mạnh và điểm yếu</h3><p class="mu" style="margin:6px 0 0">${todo.length ? "Nên luyện trước: <b>" + todo.slice(0, 2).map(x => x.k.name).join(", ") + "</b>." : "Cả năm kỹ năng đều tốt. Hãy thử cấp cao hơn hoặc Đề thi thử."}</p>
   ${rows.map(x => { const g = grade(x.r), tip = x.r >= .8 ? x.k.strong : x.k.weak, d = x.old === null ? null : Math.round((x.r - x.old) * 100);
     return `<div class="skill ${g[0]}"><div class="skill-h"><b>${x.k.name}</b><span>${g[1]}</span></div><div class="bar"><i style="width:${Math.round(x.r * 100)}%"></i></div>
     <small class="mu">Đúng ${x.ok}/${x.n}${d === null ? "" : d === 0 ? " · bằng lần trước" : " · " + (d > 0 ? "tăng " : "giảm ") + Math.abs(d) + "% so với lần trước"}</small><p>${tip[1]}</p>${drillBtn(tip[0], x.r >= .8 ? "ghost" : "primary")}</div>`; }).join("")}
@@ -376,8 +376,9 @@ function makeOpts() {
 }
 function viewQuiz() {
   const Q = V.quiz;
+  if (!Q && V.ex) return examView();
   const modes = `<div class="modes">${Object.keys(QM).map(k => `<button class="mode ${S.qmode === k ? "on" : ""}" data-act="qm" data-v="${k}"><b>${QM[k][0]}</b><small>${QM[k][1]}</small></button>`).join("")}</div>`;
-  if (!Q) return lvBar() + (V.src === "weak" ? "" : assessCard()) + `<section class="card"><h3>Chọn kiểu câu hỏi</h3>${modes}<button class="btn primary" style="width:100%" data-act="qstart">${isSentence(S.qmode) ? (S.qmode === "mock" ? "Thi thử HSK" + V.lv + " · " + Math.min(25, ST[V.lv].length) + " câu" : "Làm 10 câu HSK" + V.lv) : V.src === "weak" ? "Kiểm tra từ hay sai" : "Làm 20 câu HSK" + V.lv}</button></section>`;
+  if (!Q) return lvBar() + (V.src === "weak" ? "" : examCard() + assessCard()) + `<section class="card"><h3>Chọn kiểu câu hỏi</h3>${modes}<button class="btn primary" style="width:100%" data-act="qstart">${isSentence(S.qmode) ? "Làm " + (S.qmode === "mock" ? Math.min(25, ST[V.lv].length) : 10) + " câu HSK" + V.lv : V.src === "weak" ? "Kiểm tra từ hay sai" : "Làm 20 câu HSK" + V.lv}</button></section>`;
   const a = Q.items[Q.n];
   if (!a) {
     if (Q.day) step(Q.day, "t");
@@ -440,6 +441,115 @@ function orderBody(Q, a, ansd) {
   ${ansd ? "" : `<div class="row c" style="margin-top:12px"><button class="btn primary" data-act="check"${Q.line.length === Q.tiles.length ? "" : " disabled"}>Kiểm tra</button></div>`}`;
 }
 
+/* ---------- Đề thi thử HSK ---------- */
+// [phút, số câu] cho từng phần Nghe, Đọc, Viết. n = HSK 3.0, o = HSK 2.0 (số liệu từ trang bên thứ ba, ghi ngày 13/12/2026).
+const EXAM = {
+  n: [[[12, 20], [20, 20]], [[17, 25], [25, 25], [10, 10]], [[23, 30], [30, 30], [20, 10]], [[20, 32], [30, 32], [25, 6]]],
+  o: [[[15, 20], [20, 20]], [[25, 35], [25, 25]], [[35, 40], [30, 30], [20, 10]], [[30, 45], [40, 40], [30, 15]]]
+};
+const PART = ["Nghe", "Đọc", "Viết"];
+const examMin = (std, lv) => EXAM[std][lv - 1].reduce((t, p) => t + p[0], 0);
+const examQs = (std, lv) => EXAM[std][lv - 1].reduce((t, p) => t + p[1], 0);
+function buildExam(std, lv) {
+  const seen = {}, pool = shuf(lvl(lv).map(w => EX[w[0]]).filter(x => x && !seen[x[1]] && (seen[x[1]] = 1)));
+  const lessons = shuf(RD[lv] || []), sents = shuf(ST[lv]);
+  const mean = audio => { const x = pool.pop(); return { k: "mean", audio, zh: x[0], ans: x[1], opts: shuf([x[1]].concat(shuf(pool).slice(0, 3).map(y => y[1]))) }; };
+  const passage = (ls, audio) => ls.reduce((a, l) => a.concat(l.q.map(q => ({ k: "passage", audio, l, ask: q[0], ans: q[1][0], opts: shuf(q[1]) }))), []);
+  const fill = () => { const x = sents.pop(), ans = x[0].split(" ")[x[2]]; return { k: "fill", x, ans, opts: shuf([ans].concat(x[3])) }; };
+  const order = () => { const x = sents.pop(), tok = x[0].split(" "), idx = tok.map((t, k) => k).filter(k => !isPunct(tok[k])); let mix = shuf(idx); for (let z = 0; z < 5 && mix.join() === idx.join(); z++) mix = shuf(idx); return { k: "order", x, tiles: mix, line: [] }; };
+  const many = (n, f) => Array.from({ length: n }, f);
+  return EXAM[std][lv - 1].map((p, s) => {
+    const n = p[1]; let qs;
+    if (s === 0) { const ps = passage(lessons.slice(0, 2), true).slice(0, 6); qs = many(n - ps.length, () => mean(true)).concat(ps); }
+    else if (s === 1) { const ps = passage(lessons.slice(2, 4), false).slice(0, 6), f = Math.round((n - ps.length) / 2); qs = many(f, fill).concat(many(n - ps.length - f, () => mean(false)), ps); }
+    else {
+      const o = Math.ceil(n / 2), ws = shuf(lvl(lv)).slice(0, n - o);
+      qs = many(o, order).concat(ws.map(w => ({ k: "type", w, text: "" })));
+    }
+    return { name: PART[s], min: p[0], qs };
+  });
+}
+const answered = q => q.k === "order" ? q.line.length === q.tiles.length : q.k === "type" ? !!q.text.trim() : q.pick !== undefined;
+function correct(q) {
+  if (q.k === "type") return everything().some(w => w[0] === q.text.trim() && w[1] === q.w[1] && w[2] === q.w[2]);
+  if (q.k === "order") { const tok = q.x[0].split(" "), plain = t => t.split(" ").filter(z => !isPunct(z)).join(""); return [q.x[0]].concat(q.x[4] || []).map(plain).indexOf(q.line.map(k => tok[k]).join("")) >= 0; }
+  return q.pick !== undefined && q.opts[q.pick] === q.ans;
+}
+// Mỗi phần quy về thang 100, đạt khi tổng từ 60% trở lên (120/200 hoặc 180/300).
+function examScore(secs) {
+  const s = secs.map(p => Math.round(p.qs.filter(correct).length / p.qs.length * 100)), total = s.reduce((a, b) => a + b, 0);
+  return { s, total, max: s.length * 100, pass: total >= s.length * 60 };
+}
+// shortcut: bài đang làm chỉ nằm trong bộ nhớ, tải lại trang là mất; lưu vào localStorage nếu người học hay bị mất bài.
+function startExam() {
+  const std = S.std, lv = V.lv, secs = buildExam(std, lv);
+  V.quiz = null; V.ex = { std, lv, secs, s: 0, i: 0, end: Date.now() + secs[0].min * 60000, arm: 0 };
+  render(); window.scrollTo(0, 0);
+}
+function nextSection() {
+  const E = V.ex; try { speechSynthesis.cancel(); } catch (e) {}
+  E.arm = 0; E.i = 0;
+  if (E.s + 1 < E.secs.length) { E.s++; E.end = Date.now() + E.secs[E.s].min * 60000; }
+  else {
+    E.done = true; E.res = examScore(E.secs);
+    S.exams = (S.exams || []).concat({ d: today(), lv: E.lv, std: E.std, total: E.res.total, max: E.res.max, pass: E.res.pass }).slice(-20);
+    const qs = E.secs.reduce((a, p) => a.concat(p.qs), []);
+    qs.forEach(q => { if (q.k === "type" && !correct(q)) markBad(q.w[0]); });
+    logAct("q", qs.filter(answered).length); logAct("ok", qs.filter(correct).length); save();
+  }
+  render(); window.scrollTo(0, 0);
+}
+const clock = () => { const s = Math.max(0, Math.ceil((V.ex.end - Date.now()) / 1000)); return Math.floor(s / 60) + ":" + pad(s % 60); };
+setInterval(() => {
+  if (!V.ex || V.ex.done) return;
+  if (Date.now() >= V.ex.end) { toast("Hết giờ phần " + V.ex.secs[V.ex.s].name); return nextSection(); }
+  const c = $("#clock"); if (c) c.textContent = clock();
+}, 500);
+function examCard() {
+  const hist = (S.exams || []).filter(h => h.lv === V.lv && h.std === S.std).slice(-3).reverse();
+  return `<section class="card"><h3>Đề thi thử HSK${V.lv} (${S.std === "n" ? "HSK 3.0" : "HSK 2.0"})</h3>
+  <p class="mu" style="margin:6px 0 10px">${examQs(S.std, V.lv)} câu, ${examMin(S.std, V.lv)} phút, ${EXAM[S.std][V.lv - 1].length === 3 ? "Nghe, Đọc, Viết" : "Nghe và Đọc"}. Bấm giờ từng phần, nộp xong mới biết đúng sai. Đề do app tự ghép, không phải đề thật của CTI, chưa có phần nói${V.lv > 2 ? " và viết đoạn văn" : ""}.</p>
+  ${zhVoice ? "" : '<p class="warn">Máy này chưa thấy giọng đọc tiếng Trung, phần Nghe có thể không ra tiếng.</p>'}
+  <button class="btn primary" style="width:100%" data-act="xstart">Vào phòng thi</button>
+  ${hist.map(h => `<p class="mu" style="margin:8px 0 0">${esc(h.d.slice(8) + "/" + h.d.slice(5, 7))}: <b>${+h.total}/${+h.max}</b> ${h.pass ? "✓ Đạt" : "✗ Chưa đạt"}</p>`).join("")}</section>`;
+}
+const passageHTML = l => `<div class="ex-pass">${l.s.map(s => `<p>${l.k === "Hội thoại" ? "<b>" + esc(s[0]) + "</b> " : ""}<span class="hz">${esc(s[1].replace(/ /g, ""))}</span></p>`).join("")}</div>`;
+const audioText = q => q.k === "mean" ? q.zh : q.l.s.map(s => s[1].replace(/ /g, "")).join("");
+function examBody(q) {
+  const opts = hz => `<div class="opts">${q.opts.map((o, j) => `<button class="opt ${q.pick === j ? "sel" : ""}${hz ? " big" : ""}" data-act="xpick" data-v="${j}" aria-pressed="${q.pick === j}"><span class="k">${j + 1}</span><span${hz ? ' class="hz"' : ""}>${esc(o)}</span></button>`).join("")}</div>`;
+  const play = () => `<div class="q-prompt"><button class="btn primary" data-act="xplay"${(q.plays || 0) >= 2 ? " disabled" : ""}>${ICON.sound} Nghe (còn ${2 - (q.plays || 0)} lần)</button></div>`;
+  if (q.k === "mean") return `<p class="mu">${q.audio ? "Nghe câu rồi chọn nghĩa đúng." : "Câu này nghĩa là gì?"}</p>${q.audio ? play() : `<div class="q-prompt"><div class="hz sent">${esc(q.zh)}</div></div>`}${opts()}`;
+  if (q.k === "passage") return `<p class="mu">${q.audio ? "Nghe đoạn này rồi trả lời." : "Đọc rồi trả lời."}</p>${q.audio ? play() : passageHTML(q.l)}<p><b>${esc(q.ask)}</b></p>${opts()}`;
+  if (q.k === "fill") return `<p class="mu">Chọn từ điền vào chỗ trống.</p><div class="q-prompt"><div class="hz sent">${q.x[0].split(" ").map((t, k) => k === q.x[2] ? '<span class="gap">＿＿</span>' : esc(t)).join("")}</div></div>${opts(true)}`;
+  if (q.k === "type") return `<p class="mu">Viết chữ Hán cho pinyin này.</p><div class="q-prompt"><div class="vn">${esc(q.w[1])}</div><div class="en">${esc(q.w[2])}</div></div><input id="xans" class="ex-in hz" lang="zh-CN" autocomplete="off" aria-label="Chữ Hán" value="${esc(q.text)}">`;
+  const tok = q.x[0].split(" "), tile = (k, act) => `<button class="tile hz" data-act="${act}" data-v="${k}">${esc(tok[k])}</button>`;
+  return `<p class="mu">Xếp thành câu đúng.</p><div class="q-prompt"><div class="vn">${esc(q.x[1])}</div></div><div class="line">${q.line.map(k => tile(k, "xuntile")).join("")}</div><div class="tiles">${q.tiles.filter(k => q.line.indexOf(k) < 0).map(k => tile(k, "xtile")).join("")}</div>`;
+}
+function examAnswer(q) {
+  if (q.k === "type") return [q.text.trim(), q.w[0], q.w[1] + " · " + q.w[2]];
+  if (q.k === "order") return [q.line.map(k => q.x[0].split(" ")[k]).join(""), sentText(q.x), q.x[1]];
+  return [q.pick === undefined ? "" : q.opts[q.pick], q.ans, q.k === "mean" ? q.zh : q.k === "fill" ? sentText(q.x) + " · " + q.x[1] : q.ask];
+}
+function examResult() {
+  const E = V.ex, r = E.res, wrong = [];
+  E.secs.forEach(p => p.qs.forEach((q, i) => { if (!correct(q)) wrong.push([p.name, i, q]); }));
+  return `${r.pass ? petals() : ""}<section class="card center">${ring(r.total / r.max, r.total + "", "trên " + r.max)}<h2 style="margin-top:8px">${r.pass ? "Đạt! 🎉" : "Chưa đạt, cố thêm nhé"}</h2><p class="mu">Cần ${r.max * .6} điểm để đạt.</p>
+  <div class="parts">${E.secs.map((p, k) => `<div><b>${r.s[k]}/100</b><small>${p.name} · đúng ${p.qs.filter(correct).length}/${p.qs.length}</small></div>`).join("")}</div>
+  <div class="row c"><button class="btn primary" data-act="xstart">Làm đề khác</button><button class="btn ghost" data-act="xclose">Đóng</button></div></section>
+  ${wrong.length ? `<section class="card"><h3>Xem lại ${wrong.length} câu sai</h3>${wrong.map(w => { const a = examAnswer(w[2]); return `<div class="ex-wrong"><small class="mu">${w[0]} câu ${w[1] + 1}</small><div>${esc(a[2])}</div><div>Bạn: <span class="no">${esc(a[0] || "bỏ trống")}</span></div><div>Đúng: <span class="ok">${esc(a[1])}</span></div>${w[2].k === "passage" ? `<details><summary>Xem đoạn văn</summary>${passageHTML(w[2].l)}</details>` : ""}${w[2].k === "mean" ? sayBtn(w[2].zh) : ""}</div>`; }).join("")}</section>` : ""}`;
+}
+function examView() {
+  const E = V.ex; if (E.done) return examResult();
+  const p = E.secs[E.s], q = p.qs[E.i], last = E.i === p.qs.length - 1, miss = p.qs.filter(x => !answered(x)).length;
+  return `<div class="deck-h"><span>HSK${E.lv} · ${p.name} (${E.s + 1}/${E.secs.length})</span><b class="ex-clock">⏱ <span id="clock">${clock()}</span></b><button class="pill" data-act="xquit">${E.arm === "q" ? "Bấm lần nữa để bỏ bài" : "✕ Bỏ bài"}</button></div>
+  <section class="card"><small class="mu">Câu ${E.i + 1}/${p.qs.length}</small>${examBody(q)}</section>
+  <div class="row c ex-nav"><button class="btn ghost" data-act="xgo" data-v="${E.i - 1}"${E.i ? "" : " disabled"}>← Câu trước</button>${last ? "" : `<button class="btn primary" data-act="xgo" data-v="${E.i + 1}">Câu sau →</button>`}</div>
+  <div class="ex-dots">${p.qs.map((x, i) => `<button class="${answered(x) ? "done" : ""}${i === E.i ? " now" : ""}" data-act="xgo" data-v="${i}" aria-label="Câu ${i + 1}${answered(x) ? ", đã trả lời" : ""}">${i + 1}</button>`).join("")}</div>
+  <button class="btn ${last ? "primary" : "ghost"}" style="width:100%" data-act="xsubmit">${E.arm === "s" ? "Còn " + miss + " câu trống. Bấm lần nữa để nộp" : E.s + 1 < E.secs.length ? "Nộp phần " + p.name + ", sang phần " + E.secs[E.s + 1].name : "Nộp bài"}</button>
+  <p class="mu" style="font-size:13px">Đã nộp một phần thì không quay lại được.</p>`;
+}
+const exQ = () => V.ex && !V.ex.done && V.ex.secs[V.ex.s].qs[V.ex.i];
+
 /* ---------- Màn: Tập viết ---------- */
 const wrote = w => S.wrote[w[0]] === today();
 const wPos = w => `Từ ${V.wi + 1} / ${V.wl.length}${wrote(w) ? " · ✓ đã viết" : ""}`;
@@ -498,6 +608,18 @@ function lsOptions(t) {
   const others = shuf(lvl(levelOf(w[0])).filter(x => x[0] !== w[0] && x[2] !== w[2] && (t.t !== "listen" || py(x) !== py(w)))).slice(0, 3);
   t.opts = shuf([w].concat(others));
 }
+// Từ cần ôn: từ hay sai trước, rồi tới từ đến hạn nhắc lại.
+const reviewList = () => { const weak = weakList(), h = new Set(weak.map(w => w[0])); return weak.concat(dueList().filter(w => !h.has(w[0]))); };
+function startReview() {
+  const words = reviewList().slice(0, 8);
+  if (!words.length) return toast("Chưa có từ nào cần ôn");
+  const hasFill = w => EX[w[0]] && EX[w[0]][0].indexOf(w[0]) >= 0, q = [];
+  shuf(words).forEach((w, k) => q.push({ t: k % 2 ? "char" : "mean", w }));
+  shuf(words).forEach((w, k) => q.push({ t: k % 2 && hasFill(w) ? "fill" : "listen", w }));
+  lsOptions(q[0]);
+  V.ls = { review: true, words, q, i: 0, bad: {}, combo: 0, best: 0, xp: 0, shown: -1 };
+  go("flashcard");
+}
 function startLesson(list, day, idx, title) {
   const todo = list.filter(w => !S.known[w[0]]), words = shuf(todo.length ? todo : list).slice(0, 5);
   if (!words.length) return toast("Không có từ để học");
@@ -544,10 +666,10 @@ function lessonEnd() {
     if (L.day && L.list.every(w => S.known[w[0]])) step(L.day, "c");
     save(); beep(true);
   }
-  const left = L.list.filter(w => !S.known[w[0]]).length;
-  return `${petals()}<section class="card center">${PANDA("jump")}<h2>Xong bài học!</h2><div class="parts"><div><b>+${L.xp}</b><small>điểm</small></div><div><b>${L.words.length - Object.keys(L.bad).length}/${L.words.length}</b><small>từ thuộc ngay</small></div><div><b>${L.best}</b><small>đúng liên tiếp</small></div></div>
-  <p class="mu">${left ? "Còn " + left + " từ trong phần này." : "Bạn đã học hết phần này! 🎉"}</p>
-  <div class="row c">${left ? '<button class="btn primary" data-act="lmore">Học 5 từ nữa</button>' : ""}<button class="btn ghost" data-act="lhome">Về Lộ trình</button></div></section>
+  const left = L.review ? reviewList().length : L.list.filter(w => !S.known[w[0]]).length;
+  return `${petals()}<section class="card center">${PANDA("jump")}<h2>${L.review ? "Ôn xong!" : "Xong bài học!"}</h2><div class="parts"><div><b>+${L.xp}</b><small>điểm</small></div><div><b>${L.words.length - Object.keys(L.bad).length}/${L.words.length}</b><small>${L.review ? "từ nhớ ngay" : "từ thuộc ngay"}</small></div><div><b>${L.best}</b><small>đúng liên tiếp</small></div></div>
+  <p class="mu">${left ? "Còn " + left + (L.review ? " từ cần ôn." : " từ trong phần này.") : L.review ? "Hết từ cần ôn hôm nay! 🎉" : "Bạn đã học hết phần này! 🎉"}</p>
+  <div class="row c">${left ? '<button class="btn primary" data-act="lmore">' + (L.review ? "Ôn tiếp" : "Học 5 từ nữa") + '</button>' : ""}<button class="btn ghost" data-act="lhome">Về Lộ trình</button></div></section>
   <section class="card">${L.words.map(wordRow).join("")}</section>`;
 }
 // vẽ nét viết và đọc to sau khi màn bài học hiện ra
@@ -831,6 +953,7 @@ function render() {
   const fq = $("#fq"); if (fq) fq.oninput = () => { V.fq = fq.value; $("#fl").innerHTML = findWords(fq.value); };
   if (tab === "write") drawWriter();
   if (tab === "flashcard" && V.ls) bindLesson();
+  const xa = $("#xans"); if (xa) xa.oninput = () => { const q = exQ(); if (q) q.text = xa.value; };
   if (tab === "words") { const s = $("#s"); s.oninput = e => { V.q = e.target.value; $("#l").innerHTML = wordsList(); }; }
   const inp = tab === "quiz" && V.quiz && $("#ans");
   if (inp && !inp.disabled) { inp.focus(); inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); ACT.typed(); } }; }
@@ -857,7 +980,7 @@ function typedOk(a, text) {
 }
 function validBackup(o) {
   const obj = x => !!x && typeof x === "object", ok = (k, f) => !(k in o) || f(o[k]);
-  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) && ok("assess", Array.isArray) && ok("read", obj) && ok("mine", obj) &&
+  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) && ok("assess", Array.isArray) && ok("exams", Array.isArray) && ok("read", obj) && ok("mine", obj) &&
     ["start", "end"].every(k => ok(k, v => /^\d{4}-\d\d-\d\d$/.test(v))) &&
     ok("std", v => v === "n" || v === "o") && ok("goal", v => !!GOALS[v]) && ok("qmode", v => !!QM[v]);
 }
@@ -883,7 +1006,7 @@ const ACT = {
     const L = V.ls, t = L && L.q[L.i]; if (!t || !t.opts || t.pick !== undefined) return;
     t.pick = +v; const ok = t.opts[t.pick] === t.w;
     if (ok) { L.combo++; L.best = Math.max(L.best, L.combo); L.xp += 10; }
-    else { L.combo = 0; L.bad[t.w[0]] = 1; const again = { t: t.t, w: t.w }; lsOptions(again); L.q.splice(L.q.length - 1, 0, again); }
+    else { L.combo = 0; L.bad[t.w[0]] = 1; const again = { t: t.t, w: t.w }; lsOptions(again); L.q.splice(L.review ? L.q.length : L.q.length - 1, 0, again); }
     logAct("q"); if (ok) logAct("ok"); save(); beep(ok); render(); if (t.t !== "listen") say(t.w[0]);
   },
   lnext: () => {
@@ -894,7 +1017,17 @@ const ACT = {
   lstroke: () => playStrokes(),
   lquit: () => { V.ls = null; go("plan"); },
   lhome: () => { V.ls = null; go("plan"); },
-  lmore: () => { const L = V.ls; startLesson(L.list, L.day, L.idx, L.title); render(); },
+  lmore: () => { if (V.ls.review) startReview(); else { const L = V.ls; startLesson(L.list, L.day, L.idx, L.title); } render(); },
+  greview: () => startReview(),
+  xstart: () => startExam(),
+  xpick: v => { const q = exQ(); if (q) { q.pick = +v; render(); } },
+  xplay: () => { const q = exQ(); if (!q || (q.plays || 0) >= 2) return; q.plays = (q.plays || 0) + 1; say(audioText(q)); render(); },
+  xtile: v => { const q = exQ(); if (q) { q.line.push(+v); render(); } },
+  xuntile: v => { const q = exQ(); if (q) { q.line = q.line.filter(k => k !== +v); render(); } },
+  xgo: v => { try { speechSynthesis.cancel(); } catch (e) {} V.ex.i = +v; V.ex.arm = 0; render(); window.scrollTo(0, 0); },
+  xsubmit: () => { const E = V.ex; if (E.arm !== "s" && !E.secs[E.s].qs.every(answered)) { E.arm = "s"; return render(); } nextSection(); },
+  xquit: () => { if (V.ex.arm !== "q") { V.ex.arm = "q"; return render(); } V.ex = null; try { speechSynthesis.cancel(); } catch (e) {} render(); },
+  xclose: () => { V.ex = null; render(); window.scrollTo(0, 0); },
   play: v => { V.yt = v; $("#player").innerHTML = player(v); $("#player").scrollIntoView(); },
   playlink: () => { const id = ytId($("#yl").value); if (!id) return toast("Chưa nhận ra liên kết YouTube"); ACT.play(id); },
   addw: v => { if (!S.weak[v]) { markBad(v); save(); toast("Đã thêm " + v + " vào danh sách ôn"); } $("#fl").innerHTML = findWords(V.fq || ""); },
@@ -994,7 +1127,7 @@ const ACT = {
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine"].forEach(k => S[k] = {}); S.assess = []; S.xp = 0; V.ls = null; dropLists(); save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine"].forEach(k => S[k] = {}); S.assess = []; S.exams = []; V.ex = null; S.xp = 0; V.ls = null; dropLists(); save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {
@@ -1012,6 +1145,8 @@ document.addEventListener("keydown", e => {
   } else if (tab === "flashcard" && V.deck && V.deck[V.i]) {
     if (k === " " || k === "enter") { e.preventDefault(); ACT.flip(null, q(".flip")); }
     else if (k === "1") ACT.mark("0"); else if (k === "2") ACT.mark("1"); else if (k === "s") say(V.deck[V.i][0]);
+  } else if (tab === "quiz" && !V.quiz && exQ()) {
+    if (/^[1-4]$/.test(k) && exQ().opts) ACT.xpick(String(+k - 1));
   } else if (tab === "quiz" && V.quiz) {
     if (k === "enter" && q('[data-act="qnext"]')) { e.preventDefault(); ACT.qnext(); }
     else if (/^[1-4]$/.test(k) && V.quiz.pick === null && V.quiz.opts && +k <= V.quiz.opts.length) ACT.pick(String(+k - 1));

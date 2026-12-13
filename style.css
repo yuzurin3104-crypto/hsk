@@ -310,3 +310,11 @@ button.les{display:flex;flex-direction:column;align-items:flex-start;gap:4px;wid
 .q-prompt .hear{padding:22px 34px}.q-prompt .hear .i{width:34px;height:34px}.q-prompt .pl-s{font-size:28px;line-height:1.6}
 .strokes{display:flex;justify-content:center;gap:8px;margin:12px 0 4px}.strokes .box{background:var(--bg2);border-radius:14px}
 .info{margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)}.info>b{display:block;margin-bottom:4px}.info .hz{font-size:21px}.part{background:var(--bg2);border-radius:8px;padding:1px 7px;font-size:14px}
+/* đề thi thử */
+.opt.sel{border-color:var(--ac);border-width:2.5px}
+.ex-clock{font-variant-numeric:tabular-nums}
+.ex-nav{margin-top:12px}
+.ex-dots{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.ex-dots button{font:inherit;font-size:13px;color:inherit;width:36px;height:36px;border-radius:9px;border:1.5px solid var(--ln);background:var(--card);cursor:pointer}.ex-dots button.done{background:var(--bg2);font-weight:700}.ex-dots button.now{border-color:var(--ac);border-width:2.5px}
+.ex-pass p{margin:4px 0;font-size:19px}
+.ex-in{width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:10px;border-radius:12px;border:1.5px solid var(--ln);background:var(--card);color:inherit}
+.ex-wrong{border-top:1px solid var(--ln);padding:10px 0}.ex-wrong .no{color:var(--bad)}.ex-wrong .ok{color:var(--ok)}
