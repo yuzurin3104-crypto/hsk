@@ -51,6 +51,7 @@ const everything = () => EV || (EV = [1, 2, 3, 4].reduce((a, l) => a.concat(lvl(
 const byH = h => { if (!BYH) { BYH = {}; everything().forEach(w => { if (!BYH[w[0]]) BYH[w[0]] = w; }); } return BYH[h]; };
 const levelOf = h => { for (const l of [1, 2, 3, 4]) if (lvl(l).some(w => w[0] === h)) return l; return 4; };
 function resetCache() { EV = null; BYH = null; }
+function dropLists() { V.deck = V.quiz = V.wl = null; }
 
 /* ---------- Thanh điệu ---------- */
 const TONES = { a: "āáǎà", e: "ēéěè", i: "īíǐì", o: "ōóǒò", u: "ūúǔù", "ü": "ǖǘǚǜ" };
@@ -107,7 +108,7 @@ function plan() {
     const p = { d, date, k, list: [], g: null };
     if (k === "new") { const to = Math.round((s + 1) * words.length / slots); p.list = words.slice(used, to); p.g = gram[Math.floor(s * gram.length / slots)]; used = to; s++; week = week.concat(p.list); }
     else if (k === "review") { p.list = week; week = []; }
-    else { const part = d - (n - 4); p.list = part === 3 ? words.filter(w => !S.known[w[0]]) : words.filter((_, j) => j % 3 === part); }
+    else { const part = d - (n - 4); const left = words.filter(w => !S.known[w[0]]); p.list = part === 3 ? (left.length ? left : words) : words.filter((_, j) => j % 3 === part); }
     return p;
   });
 }
@@ -191,9 +192,9 @@ function viewPlan() {
 function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
   on("goal", e => { S.goal = +e.target.value; save(); render(); });
-  on("std", e => { S.std = e.target.value; resetCache(); save(); render(); });
-  on("st", e => { if (e.target.value && e.target.value < S.end) { S.start = e.target.value; V.sel = null; save(); render(); } else toast("Ngày bắt đầu phải trước ngày kết thúc"); });
-  on("en", e => { if (e.target.value && e.target.value > S.start) { S.end = e.target.value; V.sel = null; save(); render(); } else toast("Ngày kết thúc phải sau ngày bắt đầu"); });
+  on("std", e => { S.std = e.target.value; resetCache(); dropLists(); save(); render(); });
+  on("st", e => { if (e.target.value && e.target.value < S.end) { S.start = e.target.value; V.sel = null; save(); render(); } else { toast("Ngày bắt đầu phải trước ngày kết thúc"); render(); } });
+  on("en", e => { if (e.target.value && e.target.value > S.start) { S.end = e.target.value; V.sel = null; save(); render(); } else { toast("Ngày kết thúc phải sau ngày bắt đầu"); render(); } });
   on("tc", e => { S.tc = e.target.checked; save(); });
   const d = $("details.set"); if (d) d.ontoggle = () => { V.setOpen = d.open; };
   const r = $("#rate"); if (r) r.oninput = e => { S.rate = +e.target.value; $("#rv").textContent = S.rate; save(); };
@@ -235,7 +236,8 @@ function makeOpts() {
     if (v.length < 3) v = v.concat(shuf(Q.pool.filter(w => w[1] !== a[1] && v.indexOf(w[1]) < 0)).slice(0, 3 - v.length).map(w => w[1]));
     Q.opts = shuf([a[1]].concat(v)); Q.ans = a[1]; return;
   }
-  const o = shuf(Q.pool.filter(w => w[2] !== a[2] && w[0] !== a[0])).slice(0, 3);
+  const same = w => S.qmode === "listen" && w[1].replace(/\s/g, "").toLowerCase() === a[1].replace(/\s/g, "").toLowerCase();
+  const o = shuf(Q.pool.filter(w => w[2] !== a[2] && w[0] !== a[0] && !same(w))).slice(0, 3);
   Q.opts = shuf([a].concat(o)); Q.ans = a;
 }
 function viewQuiz() {
@@ -275,7 +277,7 @@ function viewWrite() {
   <p class="mu" style="font-size:14px">Bấm "Tự viết" rồi vẽ từng nét bằng ngón tay hoặc chuột. Sai 3 lần ở một nét, trang sẽ gợi ý nét đúng.</p>`;
 }
 const SD = {}; let writer = null, outline = true;
-const loadStrokes = l => SD[l] || (SD[l] = fetch("strokes" + l + ".json").then(r => { if (!r.ok) throw 0; return r.json(); }));
+const loadStrokes = l => SD[l] || (SD[l] = fetch("strokes" + l + ".json").then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { delete SD[l]; throw e; }));
 function drawWriter() {
   const el = $("#hw"), w = V.wl && V.wl[V.wi]; writer = null; if (!el || !w) return;
   if (!window.HanziWriter) { el.innerHTML = '<p class="mu">Không tải được phần tập viết. Kiểm tra mạng rồi tải lại trang.</p>'; return; }
@@ -286,17 +288,19 @@ function drawWriter() {
   writer = chars.map((c, k) => HanziWriter.create("hb" + k, c, {
     width: size, height: size, padding: 8, showOutline: outline, strokeColor: col, radicalColor: acc, highlightColor: acc, drawingColor: acc,
     strokeAnimationSpeed: 1.2, delayBetweenStrokes: 140,
+    onLoadCharDataError: () => { const m = $("#hwmsg"); if (m) m.textContent = "Không tải được nét chữ. Kiểm tra mạng rồi mở lại từ này."; },
     charDataLoader: (ch, ok, err) => { loadStrokes(l).then(d => d[ch] ? ok(d[ch]) : err()).catch(err); }
   }));
 }
 async function animateAll() { if (!writer) return; for (const x of writer) await new Promise(r => x.animateCharacter({ onComplete: r })); }
-function quizAll(k) {
-  k = k || 0; if (!writer || !writer[k]) return; const w = V.wl[V.wi];
+function quizAll(k, miss) {
+  k = k || 0; miss = miss || 0; if (!writer || !writer[k]) return; const w = V.wl[V.wi];
   $("#hwmsg").textContent = writer.length > 1 ? `Viết chữ ${k + 1}/${writer.length}` : "Viết từng nét theo đúng thứ tự";
   writer[k].quiz({ showHintAfterMisses: 3, onComplete: s => {
-    if (k + 1 < writer.length) return quizAll(k + 1);
-    $("#hwmsg").textContent = s.totalMistakes ? `Xong! Sai ${s.totalMistakes} nét ở chữ cuối.` : "Hoàn hảo! Không sai nét nào.";
-    if (!V.wDone[w[0]]) { V.wDone[w[0]] = 1; logAct("w"); save(); }
+    miss += s.totalMistakes;
+    if (k + 1 < writer.length) return quizAll(k + 1, miss);
+    $("#hwmsg").textContent = miss ? `Xong! Sai ${miss} nét.` : "Hoàn hảo! Không sai nét nào.";
+    if (V.wDone[w[0]] !== today()) { V.wDone[w[0]] = today(); logAct("w"); save(); }
     if ($("#wpos") && V.wl[V.wi] === w) $("#wpos").textContent = wPos(w);
     if (V.wDay && V.wl.filter(x => V.wDone[x[0]]).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
   } });
@@ -307,10 +311,12 @@ const norm = s => s.normalize("NFD").replace(/[̀-ͯ\s]/g, "").toLowerCase().rep
 const wordRow = w => `<div class="wr"><span class="hz">${hzHTML(w[0], w[1])}</span><div class="m"><div class="p">${pyHTML(w[1])}${S.known[w[0]] ? '<span class="badge k">đã thuộc</span>' : ""}${S.weak[w[0]] ? '<span class="badge w">hay sai</span>' : ""}</div><div>${esc(w[2])}</div><div class="e">${esc(w[3] || "")}</div></div>${sayBtn(w[0])}</div>`;
 function wordsList() {
   const k = norm(V.q);
-  let list = k ? everything().filter(w => norm(w.join("|")).indexOf(k) >= 0).slice(0, 150) : V.src === "weak" ? weakList() : lvl(V.lv);
+  const hit = w => { const s = w.join("|"); return norm(s).indexOf(k) >= 0 || norm(s.replace(/[ǖǘǚǜü]/g, "v")).indexOf(k) >= 0; };
+  let list = k ? everything().filter(hit) : V.src === "weak" ? weakList() : lvl(V.lv);
   if (V.filter === "known") list = list.filter(w => S.known[w[0]]);
   else if (V.filter === "todo") list = list.filter(w => !S.known[w[0]]);
-  return `<p class="mu" style="margin:4px 0">${list.length} từ${k ? " (tìm trong cả HSK1–4)" : ""}</p><div class="words">${list.map(wordRow).join("")}</div>`;
+  const total = list.length; if (k) list = list.slice(0, 150);
+  return `<p class="mu" style="margin:4px 0">${total} từ${k ? " (tìm trong cả HSK1–4)" : ""}${total > list.length ? ` · đang hiện ${list.length} từ đầu` : ""}</p><div class="words">${list.map(wordRow).join("")}</div>`;
 }
 function viewWords() {
   const F = [["all", "Tất cả"], ["todo", "Chưa thuộc"], ["known", "Đã thuộc"]];
@@ -345,6 +351,7 @@ function go(t) { if (location.hash !== "#" + t) { try { location.hash = t; } cat
 function render() {
   renderNav(); renderTop();
   if (!W) return;
+  if (V.src === "weak" && !weakList().length) V.src = "lv";
   const m = $("#m");
   m.innerHTML = tab === "plan" ? viewPlan() : tab === "flashcard" ? viewCard() : tab === "quiz" ? viewQuiz() : tab === "write" ? viewWrite() : tab === "words" ? viewWords() : tab === "grammar" ? viewGrammar() : viewSources();
   if (tab === "plan") bindPlan();
@@ -378,7 +385,7 @@ const ACT = {
   study: v => { const p = plan()[+v]; startDeck(p.k === "new" ? withWeak(p.list) : p.list, "Ngày " + (p.d + 1), iso(p.date), p.d, p.k === "new"); },
   test: v => { const p = plan()[+v]; startQuiz(p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
   wday: v => { const p = plan()[+v]; V.wl = p.list; V.wTitle = "Ngày " + (p.d + 1); V.wDay = iso(p.date); V.wi = 0; go("write"); },
-  writeone: () => { V.wl = V.deck; V.wi = V.i; V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
+  writeone: () => { V.wl = V.deck.filter((x, k, a) => a.indexOf(x) === k); V.wi = V.wl.indexOf(V.deck[V.i]); V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
   weakstudy: () => { V.src = "weak"; startDeck(weakList(), "Từ hay sai"); },
   weaktest: () => { V.src = "weak"; startQuiz(weakList(), "Từ hay sai"); },
   done: v => { S.done[v] = !S.done[v]; save(); render(); },
@@ -405,12 +412,12 @@ const ACT = {
     try { navigator.clipboard.writeText(code).then(() => toast("Đã chép mã sao lưu"), fallback); } catch (e) { fallback(); }
   },
   restore: () => {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!o || typeof o.done !== "object") throw 0; Object.assign(S, o); resetCache(); save(); V.sel = null; V.deck = null; toast("Đã khôi phục tiến độ"); render(); }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!o || typeof o.done !== "object") throw 0; Object.assign(S, o); resetCache(); dropLists(); save(); V.sel = null; toast("Đã khôi phục tiến độ"); render(); }
     catch (e) { toast("Mã sao lưu không hợp lệ"); }
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log"].forEach(k => S[k] = {}); V.deck = null; save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log"].forEach(k => S[k] = {}); dropLists(); V.wDone = {}; save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {

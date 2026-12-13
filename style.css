@@ -55,7 +55,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   .top{padding-top:24px;padding-bottom:16px}
   .m-only{display:none!important}
   .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
-  .words{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+  .words{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px}
 }
 @media (max-width:959px){.d-only{display:none!important}}
 
