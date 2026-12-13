@@ -14,6 +14,7 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `reading.json`: bài đọc và hội thoại: `{ "1": [{ t: tên bài, k: "Hội thoại"|"Bài đọc", s: [[người nói, câu đã tách từ, nghĩa Việt]], q: [[câu hỏi, [đúng, sai, sai]]] }] }`.
 - `grammar.json` phần tử thứ 4 của mỗi điểm: `{ g: giải thích, v: [[ví dụ, nghĩa]], l: lỗi hay sai, b: [[câu có ___, nghĩa, [đúng, sai, sai]]] }`.
 - `radicals.json`: bộ thủ từng chữ `{ n: { bộ: [tên Hán Việt, nghĩa] }, c: { chữ: bộ } }`, lấy từ Make Me a Hanzi (LGPL).
+- `examples.json`: câu ví dụ cho từng từ `{ chữ: [câu tiếng Trung, nghĩa Việt] }`.
 - `hanviet.json`: âm Hán Việt. Khóa là một chữ (`"行": "hành"`), chữ kèm pinyin cho âm khác (`"行 háng": "hàng"`), hoặc cả từ khi ghép chữ ra sai (`"面包": "miến bao"`). Sửa thẳng vào file.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**
@@ -21,5 +22,5 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 ## Quy tắc
 - Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`. `assess` là lịch sử đánh giá năng lực: `[{ d, lv, std, s: [[đúng, tổng] theo thứ tự SKILLS trong app.js] }]`.
 - Giữ code chạy được trên Safari iOS cũ, từ khoảng iOS 13: không dùng `?.`, `??` hay cú pháp quá mới.
-- Thư viện ngoài chỉ có hanzi-writer từ jsdelivr và font Google. Ngoài hai thứ đó không thêm phụ thuộc, không thêm bước build.
+- Thư viện ngoài chỉ có hanzi-writer từ jsdelivr và font Google. Ngoài hai thứ đó (và trình nhúng video YouTube trong tab Đọc, người dùng yêu cầu) không thêm phụ thuộc, không thêm bước build.
 - Trước khi kết thúc, kiểm tra trang ở khổ điện thoại (khoảng 390px) và máy tính (khoảng 1280px).
