@@ -271,3 +271,4 @@ body::after{z-index:40;opacity:.09;background-image:url("data:image/svg+xml,%3Cs
 .line,.tiles{gap:0}.tile{margin:4px}
 .parts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:10px}.parts div{display:grid;min-width:84px;margin:4px;padding:10px 12px;border-radius:14px;background:var(--bg2)}.parts b{font-size:22px}.parts small{color:var(--mu)}
 .src-h{margin:20px 0 10px}
+.hint-box{text-align:center;margin-top:14px}.hint-box .hz{display:block;font-size:24px}.opt:disabled:not(.g):not(.b){opacity:.35;cursor:default}

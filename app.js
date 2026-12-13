@@ -293,7 +293,7 @@ function startSentences(lv) {
   makeOpts(); go("quiz");
 }
 function makeOpts() {
-  const Q = V.quiz, a = Q.items[Q.n]; if (!a) return; Q.pick = null; Q.played = 0; Q.opts = null; Q.right = false;
+  const Q = V.quiz, a = Q.items[Q.n]; if (!a) return; Q.pick = null; Q.played = 0; Q.opts = null; Q.right = false; Q.hint = false; Q.hide = []; Q.draft = "";
   if (Q.parts) Q.mode = Q.parts[Q.n];
   if (Q.mode === "type") return;
   if (Q.mode === "hear") { Q.ans = a[1]; Q.opts = shuf([a[1]].concat(shuf(ST[Q.lv].filter(x => x[1] !== a[1])).slice(0, 3).map(x => x[1]))); return; }
@@ -322,6 +322,7 @@ function viewQuiz() {
     const pct = Q.ok / Q.items.length;
     return `${pct >= .7 ? petals() : ""}<section class="card center">${ring(pct, Math.round(pct * 100) + "%", Q.ok + "/" + Q.items.length + " câu")}<h2 style="margin-top:8px">${pct >= .9 ? "Xuất sắc!" : pct >= .7 ? "Tốt lắm!" : pct >= .5 ? "Cố thêm chút nữa" : "Cần ôn lại"}</h2>
       ${Q.parts ? `<div class="parts">${Object.keys(Q.score).map(k => `<div><b>${Q.score[k][0]}/${Q.score[k][1]}</b><small>${QM[k][0]}</small></div>`).join("")}</div><p class="mu">Thời gian làm: ${Math.floor(Q.secs / 60)} phút ${Q.secs % 60} giây</p>` : ""}
+      ${Q.hinted ? `<p class="mu">Dùng gợi ý: ${Q.hinted} câu.</p>` : ""}
       ${Q.wrong.length ? `<p class="mu">${Q.lv ? "Xem lại các câu sai bên dưới." : "Các từ sai đã vào danh sách \"Hay sai\" để ôn lại."}</p>` : ""}</section>
       ${Q.wrong.length ? `<section class="card"><h3>${Q.lv ? "Câu" : "Từ"} trả lời sai</h3>${Q.wrong.map(Q.lv ? sentRow : wordRow).join("")}</section>` : ""}
       <div class="row c"><button class="btn ghost" data-act="qre">Làm lại</button>${Q.wrong.length && !Q.lv ? `<button class="btn ghost" data-act="qwrong">Học lại từ sai</button>` : ""}<button class="btn primary" data-act="qnew">Bài khác</button></div>`;
@@ -332,19 +333,43 @@ function viewQuiz() {
   const label = o => mode === "py" ? esc(o) : mode === "hv" ? esc(o[2]) : `<span class="hz">${esc(o[0])}</span>`;
   return `<div class="deck-h"><span>${esc(Q.t)} · ${QM[mode][0]}</span><span>Câu ${Q.n + 1}/${Q.items.length} · đúng ${Q.ok}</span><button class="pill" data-act="qnew">✕ Thoát</button></div><div class="bar"><i style="width:${(Q.n / Q.items.length * 100).toFixed(1)}%"></i></div>
   <section class="card" style="margin-top:14px">${body ? `<div class="q-prompt">${prompt}</div>
-  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${big ? "big" : ""} ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${label(o)}</button>`).join("")}</div>` : mode === "type" ? typeBody(Q, a, ansd) : mode === "fill" ? fillBody(Q, a, ansd) : mode === "hear" ? hearBody(Q, a, ansd) : orderBody(Q, a, ansd)}
-  ${ansd ? explain(Q, a) : ""}</section>
+  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${big ? "big" : ""} ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd || Q.hide.indexOf(j) >= 0 ? " disabled" : ""}><span class="k">${j + 1}</span>${label(o)}</button>`).join("")}</div>` : mode === "type" ? typeBody(Q, a, ansd) : mode === "fill" ? fillBody(Q, a, ansd) : mode === "hear" ? hearBody(Q, a, ansd) : orderBody(Q, a, ansd)}
+  ${ansd ? explain(Q, a) : hintBox(Q, a)}</section>
   <p class="keys d-only">${mode === "type" || mode === "order" ? "" : "<kbd>1</kbd>–<kbd>4</kbd> chọn đáp án · "}<kbd>Enter</kbd> câu tiếp</p>`;
+}
+/* Gợi ý: mỗi kiểu câu hỏi giúp một cách. Điền từ, Thanh điệu bỏ bớt 2 đáp án sai; Xếp câu đặt hộ ô tiếp theo. */
+function hintText(Q, a) {
+  if (Q.mode === "hear") return `<span class="hz sent">${esc(sentText(a))}</span>`;
+  if (Q.mode === "fill" || Q.mode === "py") return "Đã bỏ bớt 2 đáp án sai.";
+  const hv = hvOf(a), parts = hv ? ["Hán Việt: <b>" + esc(hv) + "</b>"] : [];
+  if (Q.mode === "type") parts.push("pinyin bắt đầu bằng <b>" + esc(a[1].charAt(0)) + "</b>", Array.from(a[0]).length + " chữ Hán");
+  else if (Q.mode === "listen") parts.unshift("Nghĩa: <b>" + esc(a[2]) + "</b>");
+  else parts.unshift("Pinyin: <b>" + esc(a[1]) + "</b>");
+  return parts.join(" · ");
+}
+const hintBox = (Q, a) => `<div class="hint-box">${Q.hint && Q.mode !== "order" ? `<div>${hintText(Q, a)}</div>` : `<button class="btn ghost" data-act="hint">💡 ${Q.mode === "order" ? "Gợi ý ô tiếp theo" : "Gợi ý"}</button>`}</div>`;
+// Giữ phần đầu đã xếp đúng rồi đặt thêm một ô, theo trật tự được chấp nhận nào khớp dài nhất.
+function placeNext(Q, a) {
+  const tok = a[0].split(" ");
+  let want = [], n = -1;
+  [a[0]].concat(a[4] || []).forEach(s => {
+    const w = s.split(" ").filter(t => !isPunct(t));
+    let k = 0; while (k < Q.line.length && tok[Q.line[k]] === w[k]) k++;
+    if (k > n) { n = k; want = w; }
+  });
+  Q.line = Q.line.slice(0, n);
+  const next = Q.tiles.filter(j => Q.line.indexOf(j) < 0 && tok[j] === want[n])[0];
+  if (next != null) Q.line.push(next);
 }
 const sentRow = x => `<div class="wr"><div class="m"><div class="hz" style="min-width:0">${esc(sentText(x))}</div><div>${esc(x[1])}</div></div>${sayBtn(sentText(x))}</div>`;
 const explain = (Q, a) => `<div class="explain"><span class="stamp ${Q.right ? "ok" : "no"}" aria-hidden="true">${Q.right ? "对" : "错"}</span><div>${Q.mode === "type" || isSentence(Q.mode) ? `<b>${Q.right ? "✓ Đúng" : "✗ Chưa đúng"}</b><br>` : ""}${isSentence(Q.mode) ? `<span class="hz" style="font-size:22px">${esc(sentText(a))}</span> ${sayBtn(sentText(a))}<div>${esc(a[1])}</div>` : `<span class="hz" style="font-size:26px">${hzHTML(a[0], a[1])}</span> <b>${pyHTML(a[1])}</b><div>${esc(a[2])}</div>${hvLine(a)}`}</div><button class="btn primary" data-act="qnext">Câu tiếp →</button></div>`;
 const typeBody = (Q, a, ansd) => `<div class="q-prompt"><div class="vn">${esc(a[2])}</div><div class="en">${esc(a[3] || "")}</div></div>
-  <input type="text" id="ans" aria-label="Câu trả lời" placeholder="Gõ chữ Hán hoặc pinyin (không cần dấu)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(ansd ? Q.pick : "")}"${ansd ? " disabled" : ""}>
+  <input type="text" id="ans" aria-label="Câu trả lời" placeholder="Gõ chữ Hán hoặc pinyin (không cần dấu)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(ansd ? Q.pick : Q.draft)}"${ansd ? " disabled" : ""}>
   ${ansd ? "" : '<div class="row c" style="margin-top:10px"><button class="btn primary" data-act="typed">Trả lời</button><button class="btn ghost" data-act="giveup">Chưa biết</button></div>'}`;
 const fillBody = (Q, a, ansd) => `<div class="q-prompt"><div class="hz sent">${a[0].split(" ").map((t, k) => k === a[2] ? `<span class="gap">${ansd ? esc(t) : "＿＿"}</span>` : esc(t)).join("")}</div><div class="en">${esc(a[1])}</div></div>
-  <div class="opts">${Q.opts.map((o, j) => `<button class="opt big ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span><span class="hz">${esc(o)}</span></button>`).join("")}</div>`;
+  <div class="opts">${Q.opts.map((o, j) => `<button class="opt big ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd || Q.hide.indexOf(j) >= 0 ? " disabled" : ""}><span class="k">${j + 1}</span><span class="hz">${esc(o)}</span></button>`).join("")}</div>`;
 const hearBody = (Q, a, ansd) => `<div class="q-prompt">${sayBtn(sentText(a), "Nghe lại")}</div>
-  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${esc(o)}</button>`).join("")}</div>`;
+  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd || Q.hide.indexOf(j) >= 0 ? " disabled" : ""}><span class="k">${j + 1}</span>${esc(o)}</button>`).join("")}</div>`;
 function orderBody(Q, a, ansd) {
   const tok = a[0].split(" "), tile = (k, act) => `<button class="tile hz" data-act="${act}" data-v="${k}"${ansd ? " disabled" : ""}>${esc(tok[k])}</button>`;
   return `<div class="q-prompt"><div class="vn">${esc(a[1])}</div></div><div class="line">${Q.line.map(k => tile(k, "untile")).join("")}</div>
@@ -491,8 +516,9 @@ window.addEventListener("hashchange", () => { fromHash(); render(); window.scrol
 function answer(ok) {
   const Q = V.quiz, a = Q.items[Q.n]; Q.right = ok;
   if (ok) Q.ok++; else Q.wrong.push(a);
+  if (Q.hint) Q.hinted = (Q.hinted || 0) + 1;
   if (Q.parts) { const p = Q.score[Q.mode] || (Q.score[Q.mode] = [0, 0]); p[1]++; if (ok) p[0]++; if (Q.n === Q.items.length - 1) Q.secs = Math.round((Date.now() - Q.start) / 1000); }
-  if (!Q.lv) { if (ok) markGood(a[0]); else markBad(a[0]); }
+  if (!Q.lv) { if (!ok) markBad(a[0]); else if (!Q.hint) markGood(a[0]); }
   logAct("q"); if (ok) logAct("ok"); save(); say(Q.lv ? sentText(a) : a[0]); render();
 }
 // Gõ từ: chấp nhận mọi từ có cùng nghĩa tiếng Việt; pinyin không xét dấu thanh.
@@ -537,7 +563,7 @@ const ACT = {
   qm: v => { S.qmode = v; save(); render(); },
   qstart: () => isSentence(S.qmode) ? startSentences(V.lv) : V.src === "weak" ? startQuiz(weakList(), "Từ hay sai") : startQuiz(lvl(V.lv), "HSK" + V.lv),
   pick: v => {
-    const Q = V.quiz; if (!Q || !Q.opts || Q.pick !== null) return; Q.pick = +v;
+    const Q = V.quiz; if (!Q || !Q.opts || Q.pick !== null || Q.hide.indexOf(+v) >= 0) return; Q.pick = +v;
     answer(Q.opts[Q.pick] === Q.ans);
   },
   typed: () => {
@@ -546,6 +572,14 @@ const ACT = {
     answer(typedOk(Q.items[Q.n], text));
   },
   giveup: () => { const Q = V.quiz; if (!Q || Q.pick !== null) return; Q.pick = ""; answer(false); },
+  hint: () => {
+    const Q = V.quiz; if (!Q || Q.pick !== null) return; const a = Q.items[Q.n], inp = $("#ans");
+    if (inp) Q.draft = inp.value;
+    Q.hint = true;
+    if (Q.mode === "fill" || Q.mode === "py") Q.hide = shuf(Q.opts.map((o, j) => j).filter(j => Q.opts[j] !== Q.ans)).slice(0, 2);
+    if (Q.mode === "order") placeNext(Q, a);
+    render();
+  },
   tile: v => { V.quiz.line.push(+v); render(); },
   untile: v => { V.quiz.line = V.quiz.line.filter(k => k !== +v); render(); },
   check: () => {
