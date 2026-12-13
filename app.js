@@ -18,9 +18,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, assess: [], tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, assess: [], tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-["done", "known", "weak", "steps", "log", "wrote", "srs"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
+["done", "known", "weak", "steps", "log", "wrote", "srs", "read"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -34,15 +34,17 @@ const ICON = {
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>'),
   book: svg('<path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/>'),
   link: svg('<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>'),
+  read: svg('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   sound: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
   fire: svg('<path d="M12 21c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-3.5 3.5C11 6 10 4 9 3c0 3-4 5-4 11 0 4 3 7 7 7z"/>'),
   pen2: svg('<path d="M4 20l4-1L19 8l-3-3L5 16z"/>')
 };
-const TABS = [["plan", "Lộ trình", "cal"], ["flashcard", "Thẻ từ", "cards"], ["quiz", "Kiểm tra", "check"], ["write", "Tập viết", "pen"], ["words", "Từ vựng", "list"], ["grammar", "Ngữ pháp", "book"], ["sources", "Nguồn", "link"]];
-const TITLE = { plan: "Lộ trình", flashcard: "Thẻ từ", quiz: "Kiểm tra", write: "Tập viết", words: "Từ vựng", grammar: "Ngữ pháp", sources: "Nguồn tham khảo" };
+const TABS = [["plan", "Lộ trình", "cal"], ["flashcard", "Thẻ từ", "cards"], ["quiz", "Kiểm tra", "check"], ["write", "Tập viết", "pen"], ["words", "Từ vựng", "list"], ["read", "Đọc", "read"], ["grammar", "Ngữ pháp", "book"], ["sources", "Nguồn", "link"]];
+const TITLE = { plan: "Lộ trình", flashcard: "Thẻ từ", quiz: "Kiểm tra", write: "Tập viết", words: "Từ vựng", read: "Đọc & nghe", grammar: "Ngữ pháp", sources: "Nguồn tham khảo" };
 
 /* ---------- Dữ liệu ---------- */
-let W = null, G = null, ST = null, HV = {}, tab = "plan", EV = null, BYH = null;
+let W = null, G = null, ST = null, RD = {}, HV = {}, tab = "plan", EV = null, BYH = null;
 // words.json: { n: [HSK1..4], o: [HSK1..4] }, mỗi từ = [chữ Hán, pinyin, nghĩa Việt, nghĩa Anh]
 const lvl = n => W[S.std][n - 1];
 const GOALS = { 3: "Ôn HSK1–3 (chuẩn bị lên HSK4)", 5: "Học trước từ mới HSK4", 4: "Ôn cả HSK1–4 (sắp thi HSK4)" };
@@ -127,7 +129,7 @@ function plan() {
 const withWeak = list => { const h = new Set(list.map(w => w[0])); return list.concat(weakList().filter(w => !h.has(w[0])).slice(0, 10)); };
 
 /* ---------- Trạng thái màn hình (không lưu) ---------- */
-const V = { lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, sel: null, resetArm: 0, setOpen: false };
+const V = { open: {}, gx: {}, gord: {}, rq: {}, ord: [], lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, sel: null, resetArm: 0, setOpen: false };
 
 /* ---------- Khung chung ---------- */
 function renderNav() {
@@ -486,11 +488,74 @@ function viewWords() {
   <div class="filters">${F.map(f => `<button class="pill ${V.filter === f[0] ? "on" : ""}" data-act="filter" data-v="${f[0]}">${f[1]}</button>`).join("")}</div><div id="l">${wordsList()}</div>`;
 }
 
+/* ---------- Luyện nói ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = t => SR ? `<button class="icon-btn" data-act="mic" data-t="${esc(t)}" aria-label="Đọc thử">${ICON.mic}</button><span class="said" role="status"></span>` : "";
+const micNote = () => `<p class="mu" style="font-size:13px">${SR ? "Bấm micro rồi đọc to câu đó. Trình duyệt có thể gửi giọng nói tới dịch vụ của hãng (ví dụ Google) để nhận dạng. Máy so chữ nghe được, không chấm thanh điệu." : "Trình duyệt này không nhận giọng nói. Muốn luyện nói hãy mở bằng Chrome hoặc Edge."}</p>`;
+// Chỉ giữ chữ Hán; số Ả Rập (máy hay trả về "3点") đổi lại thành chữ. shortcut: chỉ đúng tới 99.
+const plain = t => String(t).replace(/\d+/g, n => { const d = "零一二三四五六七八九", v = +n; return v < 10 ? d[v] : v < 100 ? (v < 20 ? "" : d[Math.floor(v / 10)]) + "十" + (v % 10 ? d[v % 10] : "") : n; }).replace(/[^\u3400-\u9fff]/g, "").replace(/两/g, "二").replace(/[她它]/g, "他");
+// Tỉ lệ chữ của câu mẫu có trong lời nói, đúng thứ tự (dãy con chung dài nhất).
+function matchRate(want, got) {
+  const a = plain(want), b = plain(got); if (!a) return 0;
+  let row = new Array(b.length + 1).fill(0);
+  for (let i = 0; i < a.length; i++) { const next = [0]; for (let j = 0; j < b.length; j++) next.push(a[i] === b[j] ? row[j] + 1 : Math.max(next[j], row[j + 1])); row = next; }
+  return row[b.length] / Math.max(a.length, b.length);
+}
+let rec = null;
+function listenMe(el) {
+  if (rec) { rec.abort(); rec = null; }
+  const out = el.nextElementSibling, want = el.dataset.t;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  const r = rec = new SR(); r.lang = "zh-CN"; r.maxAlternatives = 5;
+  let heard = false;
+  const show = (text, cls) => { out.textContent = text; out.className = "said " + (cls || ""); };
+  r.onresult = e => {
+    heard = true;
+    const alts = Array.from(e.results[0]).map(x => x.transcript);
+    const best = alts.map(t => [matchRate(want, t), t]).sort((x, y) => y[0] - x[0])[0];
+    show((best[0] >= .9 ? "✓ Tốt" : best[0] >= .6 ? "Gần đúng" : "Chưa đúng") + " " + Math.round(best[0] * 100) + "% · máy nghe: " + best[1], best[0] >= .9 ? "ok" : best[0] >= .6 ? "mid" : "no");
+  };
+  r.onerror = e => { heard = true; show(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Chưa được phép dùng micro." : e.error === "no-speech" ? "Chưa nghe thấy gì, thử lại." : "Không nhận dạng được (" + e.error + ").", "no"); };
+  r.onend = () => { if (!heard) show("Chưa nghe thấy gì, thử lại."); if (rec === r) rec = null; };
+  show("Đang nghe…");
+  try { r.start(); } catch (e) { show("Không bật được micro.", "no"); }
+}
+
+/* ---------- Màn: Đọc & nghe ---------- */
+const lookup = t => { const seen = {}; return everything().filter(w => w[0] === t && !seen[w[1] + w[2]] && (seen[w[1] + w[2]] = 1)); };
+const tokens = (zh, i) => zh.split(" ").map((t, j) => /[\u3400-\u9fff]/.test(t) ? `<button class="tok ${V.tok && V.tok.id === i + "-" + j ? "on" : ""}" data-act="tok" data-v="${i}-${j}">${esc(t)}</button>` : esc(t)).join("");
+// Từ không có trong danh sách (tên riêng, cụm ghép) thì tra từng chữ.
+function tokInfo(t) {
+  let found = lookup(t);
+  if (!found.length) found = Array.from(t).reduce((all, c) => all.concat(lookup(c)), []);
+  return `<div class="tok-info">${found.length ? found.slice(0, 4).map(w => `<div><span class="hz">${esc(w[0])}</span> <b>${pyHTML(w[1])}</b> ${esc(w[2])}</div>`).join("") : "<div>" + esc(t) + ": chưa có trong danh sách từ.</div>"}</div>`;
+}
+function viewRead() {
+  const lv = V.src === "weak" ? 1 : V.lv, list = RD[lv] || [], x = V.les != null && V.lesLv === lv ? list[V.les] : null;
+  if (!x) return lvBar() + (list.length ? list.map((l, k) => { const d = S.read[lv + ":" + l.t];
+    return `<button class="card les" data-act="les" data-v="${k}"><span class="tag">${esc(l.k)}</span><b>${esc(l.t)}</b><small class="mu">${d ? "Đã làm: đúng " + esc(d) : l.s.length + " câu · " + l.q.length + " câu hỏi"}</small></button>`; }).join("") : '<p class="mu">Chưa có bài đọc.</p>');
+  return `<div class="row"><button class="btn ghost" data-act="les" data-v="-1">← Danh sách bài</button><button class="btn primary" data-act="playall">${ICON.sound} Nghe cả bài</button></div>
+  <section class="card" style="margin-top:12px"><span class="tag">HSK${lv} · ${esc(x.k)}</span><h3 style="margin-top:4px">${esc(x.t)}</h3><p class="mu" style="font-size:13px;margin:4px 0 0">Chạm vào một từ để xem pinyin và nghĩa.</p>
+  ${x.s.map((s, i) => `<div class="ln">${s[0] ? `<small class="mu">${esc(s[0])}</small>` : ""}<div class="hz">${tokens(s[1], i)}</div>${V.tok && V.tok.id.split("-")[0] === String(i) ? tokInfo(V.tok.t) : ""}${V.vi ? `<div class="mu">${esc(s[2])}</div>` : ""}<div class="ln-b">${sayBtn(s[1].replace(/ /g, ""))}${micBtn(s[1].replace(/ /g, ""))}</div></div>`).join("")}
+  <div class="row c" style="margin-top:12px"><button class="btn ghost" data-act="vi">${V.vi ? "Ẩn bản dịch" : "Hiện bản dịch"}</button></div>${micNote()}</section>
+  <section class="card"><h3>Câu hỏi hiểu bài</h3>${x.q.map((q, i) => { const pick = V.rq[i], done = pick !== undefined;
+    return `<div class="rq"><p><b>${i + 1}. ${esc(q[0])}</b></p>${V.ord[i].map(j => `<button class="opt ${!done ? "" : j === 0 ? "g" : j === pick ? "b" : ""}" data-act="rq" data-v="${i}-${j}"${done ? " disabled" : ""}>${esc(q[1][j])}</button>`).join("")}</div>`; }).join("")}
+  ${Object.keys(V.rq).length === x.q.length ? `<p class="center"><b>Đúng ${x.q.filter((q, i) => V.rq[i] === 0).length}/${x.q.length} câu.</b></p>` : ""}</section>`;
+}
+
 /* ---------- Màn: Ngữ pháp & Nguồn ---------- */
 function viewGrammar() {
   const lv = V.src === "weak" ? 1 : V.lv;
-  return lvBar() + G[lv].map((g, k) => `<section class="card gp"><span class="tag">HSK${lv} · mẫu ${k + 1}</span><h3 style="margin-top:4px">${esc(g[0])}</h3><div class="hz">${esc(g[1])} ${sayBtn(g[1])}</div><div class="mu">${esc(g[2])}</div></section>`).join("") +
-    `<p class="mu" style="font-size:14px">Tóm tắt mẫu câu hay gặp ở mỗi cấp. Giải thích đầy đủ xem Chinese Grammar Wiki trong mục Nguồn.</p>`;
+  return lvBar() + G[lv].map((g, k) => `<section class="card gp"><span class="tag">HSK${lv} · mẫu ${k + 1}</span><h3 style="margin-top:4px">${esc(g[0])}</h3><div class="hz">${esc(g[1])} ${sayBtn(g[1])}</div><div class="mu">${esc(g[2])}</div>${g[3] ? gramMore(g[3], lv + "-" + k) : ""}</section>`).join("") + micNote() +
+    `<p class="mu" style="font-size:14px">Muốn đọc sâu hơn, xem Chinese Grammar Wiki trong mục Nguồn.</p>`;
+}
+// Giải thích, ví dụ, lỗi hay sai và bài tập của một điểm ngữ pháp; đáp án đúng trong dữ liệu luôn đứng đầu.
+function gramMore(x, id) {
+  return `<details data-g="${id}"${V.open[id] ? " open" : ""}><summary>Giải thích và bài tập</summary><p>${esc(x.g)}</p>
+  ${x.v.map(e => `<div class="ex"><div class="hz">${esc(e[0])}</div><div class="mu">${esc(e[1])}</div><div class="ln-b">${sayBtn(e[0])}${micBtn(e[0])}</div></div>`).join("")}
+  <p class="warn"><b>Lỗi hay sai:</b> ${esc(x.l)}</p>
+  ${x.b.map((q, i) => { const key = id + "-" + i, pick = V.gx[key], done = pick !== undefined, ord = V.gord[key] || (V.gord[key] = shuf(q[2].map((o, j) => j)));
+    return `<div class="rq"><p class="hz">${esc(q[0])}</p><p class="mu">${esc(q[1])}</p><div class="chips">${ord.map(j => `<button class="opt ${!done ? "" : j === 0 ? "g" : j === pick ? "b" : ""}" data-act="gx" data-v="${key}:${j}"${done ? " disabled" : ""}>${esc(q[2][j])}</button>`).join("")}</div></div>`; }).join("")}</details>`;
 }
 const SRC = [
   ["Kỳ thi HSK", [
@@ -527,7 +592,7 @@ const SRC = [
 function viewSources() {
   const exam = `<section class="card"><h3>Lịch thi HSK 2027</h3><p style="margin:8px 0 0">Đợt đầu: <b>9/1/2027</b>. Hạn đăng ký thi trên giấy <b>13/12/2026</b>, thi trên máy <b>30/12/2026</b>.</p><p class="mu" style="margin:6px 0 0;font-size:14px">Ghi ngày 13/12/2026 theo <a href="https://www.thatsmandarin.com/hsk/hsk-exam-dates-fees-2027/" target="_blank" rel="noopener">các trang bên thứ ba</a>, chưa đối chiếu được với CTI. Kiểm tra lại trên chinesetest.cn trước khi đăng ký.</p></section>`;
   return exam + SRC.map(g => `<h3 class="src-h">${g[0]}</h3>` + g[1].map(r => `<a class="card src" href="${r[0]}" target="_blank" rel="noopener"><b>${r[1]} ↗</b><div class="mu">${r[2]}</div></a>`).join("")).join("") +
-    `<section class="card"><h3>Về dữ liệu</h3><p class="mu" style="margin:8px 0 0">Nghĩa tiếng Việt được ghép tự động từ từ điển rồi sửa tay một phần. Mỗi từ có thêm nghĩa tiếng Anh để đối chiếu; khi hai nghĩa vênh nhau, tin nghĩa tiếng Anh. Câu mẫu do trang tự soạn. Phát âm dùng giọng tiếng Trung có sẵn trên máy bạn.</p></section>`;
+    `<section class="card"><h3>Về dữ liệu</h3><p class="mu" style="margin:8px 0 0">Nghĩa tiếng Việt được ghép tự động từ từ điển rồi sửa tay một phần. Mỗi từ có thêm nghĩa tiếng Anh để đối chiếu; khi hai nghĩa vênh nhau, tin nghĩa tiếng Anh. Câu mẫu, bài đọc và giải thích ngữ pháp do trang soạn bằng AI, chưa được người bản xứ soát. Phát âm dùng giọng tiếng Trung có sẵn trên máy bạn.</p></section>`;
 }
 
 /* ---------- Điều hướng & vẽ ---------- */
@@ -538,7 +603,8 @@ function render() {
   if (!W) return;
   if (V.src === "weak" && !weakList().length) V.src = "lv";
   const m = $("#m");
-  m.innerHTML = tab === "plan" ? viewPlan() : tab === "flashcard" ? viewCard() : tab === "quiz" ? viewQuiz() : tab === "write" ? viewWrite() : tab === "words" ? viewWords() : tab === "grammar" ? viewGrammar() : viewSources();
+  m.innerHTML = tab === "plan" ? viewPlan() : tab === "flashcard" ? viewCard() : tab === "quiz" ? viewQuiz() : tab === "write" ? viewWrite() : tab === "words" ? viewWords() : tab === "grammar" ? viewGrammar() : tab === "read" ? viewRead() : viewSources();
+  if (tab === "grammar") m.querySelectorAll("details[data-g]").forEach(d => d.ontoggle = () => { V.open[d.dataset.g] = d.open; });
   // chỉ chạy hiệu ứng chuyển cảnh khi đổi màn, không chạy lại mỗi lần bấm nút
   m.classList.remove("in");
   if (V.shown !== tab) { V.shown = tab; void m.offsetWidth; m.classList.add("in"); }
@@ -570,14 +636,26 @@ function typedOk(a, text) {
 }
 function validBackup(o) {
   const obj = x => !!x && typeof x === "object", ok = (k, f) => !(k in o) || f(o[k]);
-  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) && ok("assess", Array.isArray) &&
+  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) && ok("assess", Array.isArray) && ok("read", obj) &&
     ["start", "end"].every(k => ok(k, v => /^\d{4}-\d\d-\d\d$/.test(v))) &&
     ok("std", v => v === "n" || v === "o") && ok("goal", v => !!GOALS[v]) && ok("qmode", v => !!QM[v]);
 }
 const ACT = {
   tab: v => go(v),
   say: (v, el) => say(el.dataset.t),
-  lv: v => { V.lv = +v; V.src = "lv"; V.deck = null; V.quiz = null; V.wl = null; V.q = ""; render(); },
+  mic: (v, el) => listenMe(el),
+  les: v => { V.les = +v < 0 ? null : +v; V.lesLv = V.src === "weak" ? 1 : V.lv; V.rq = {}; V.tok = null; V.vi = false; const x = V.les === null ? null : RD[V.lesLv][V.les]; V.ord = x ? x.q.map(q => shuf(q[1].map((o, j) => j))) : []; try { speechSynthesis.cancel(); } catch (e) {} render(); window.scrollTo(0, 0); },
+  tok: (v, el) => { V.tok = V.tok && V.tok.id === v ? null : { id: v, t: el.textContent }; if (V.tok) say(V.tok.t); render(); },
+  vi: () => { V.vi = !V.vi; render(); },
+  playall: () => { const x = RD[V.lesLv][V.les]; say(x.s.map(s => s[1].replace(/ /g, "")).join("")); },
+  rq: v => {
+    const p = v.split("-").map(Number), x = RD[V.lesLv][V.les]; if (V.rq[p[0]] !== undefined) return;
+    V.rq[p[0]] = p[1];
+    if (Object.keys(V.rq).length === x.q.length) { S.read[V.lesLv + ":" + x.t] = x.q.filter((q, i) => V.rq[i] === 0).length + "/" + x.q.length; save(); }
+    render();
+  },
+  gx: v => { const p = v.split(":"); if (V.gx[p[0]] !== undefined) return; V.gx[p[0]] = +p[1]; render(); },
+  lv: v => { V.lv = +v; V.src = "lv"; V.les = null; V.deck = null; V.quiz = null; V.wl = null; V.q = ""; render(); },
   weakset: () => {
     V.src = "weak"; const L = weakList();
     if (tab === "flashcard") return startDeck(L, "Từ hay sai");
@@ -652,7 +730,7 @@ const ACT = {
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs"].forEach(k => S[k] = {}); S.assess = []; dropLists(); save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs", "read"].forEach(k => S[k] = {}); S.assess = []; dropLists(); save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {
@@ -676,8 +754,8 @@ document.addEventListener("keydown", e => {
 let seenDay = today();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== seenDay) { seenDay = today(); V.sel = null; render(); } });
 fromHash(); render();
-Promise.all([fetch("words.json").then(r => r.json()), fetch("grammar.json").then(r => r.json()), fetch("sentences.json").then(r => r.json()), fetch("hanviet.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))])
-  .then(([w, g, s, h]) => { W = w; G = g; ST = s; HV = h; render(); })
+Promise.all([fetch("words.json").then(r => r.json()), fetch("grammar.json").then(r => r.json()), fetch("sentences.json").then(r => r.json()), fetch("hanviet.json").then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch("reading.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))])
+  .then(([w, g, s, h, rd]) => { W = w; G = g; ST = s; HV = h; RD = rd; render(); })
   .catch(() => { $("#m").innerHTML = '<div class="loading">Không tải được dữ liệu. Kiểm tra mạng rồi tải lại trang.</div>'; });
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|claudeusercontent/.test(location.host)) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
 })();

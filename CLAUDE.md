@@ -11,6 +11,8 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `words.json`: `{ n: [HSK1,HSK2,HSK3,HSK4], o: [...] }`. `n` là chuẩn HSK 3.0, `o` là HSK 2.0. Mỗi từ có dạng `[chữ Hán, pinyin cách nhau bằng dấu cách, nghĩa Việt, nghĩa Anh]`. Nghĩa Việt đã được sửa tay nhiều chỗ, nên hãy sửa thẳng vào file này, không chạy lại công cụ sinh dữ liệu.
 - `grammar.json`: `{ "1": [[mẫu, câu ví dụ, nghĩa Việt], ...], ... "4": [...] }`
 - `sentences.json`: câu mẫu cho kiểu "Điền từ", "Xếp câu" và "Nghe câu": `{ "1": [[câu đã tách từ bằng dấu cách, nghĩa Việt, vị trí từ bị ẩn, [3 đáp án nhiễu], [trật tự khác được chấp nhận]], ...] }`. Đáp án nhiễu không được làm câu vẫn đúng.
+- `reading.json`: bài đọc và hội thoại: `{ "1": [{ t: tên bài, k: "Hội thoại"|"Bài đọc", s: [[người nói, câu đã tách từ, nghĩa Việt]], q: [[câu hỏi, [đúng, sai, sai]]] }] }`.
+- `grammar.json` phần tử thứ 4 của mỗi điểm: `{ g: giải thích, v: [[ví dụ, nghĩa]], l: lỗi hay sai, b: [[câu có ___, nghĩa, [đúng, sai, sai]]] }`.
 - `hanviet.json`: âm Hán Việt. Khóa là một chữ (`"行": "hành"`), chữ kèm pinyin cho âm khác (`"行 háng": "hàng"`), hoặc cả từ khi ghép chữ ra sai (`"面包": "miến bao"`). Sửa thẳng vào file.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**
