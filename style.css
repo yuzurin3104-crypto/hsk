@@ -318,3 +318,4 @@ button.les{display:flex;flex-direction:column;align-items:flex-start;gap:4px;wid
 .ex-pass p{margin:4px 0;font-size:19px}
 .ex-in{width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:10px;border-radius:12px;border:1.5px solid var(--ln);background:var(--card);color:inherit}
 .ex-wrong{border-top:1px solid var(--ln);padding:10px 0}.ex-wrong .no{color:var(--bad)}.ex-wrong .ok{color:var(--ok)}
+.ex-pass .tok,.sent .tok,.ex-chips .tok{margin:0;text-decoration:underline dotted;text-underline-offset:4px}.ex-tools{margin-top:12px}.look{margin-top:10px}.fb .sent{margin:6px 0}

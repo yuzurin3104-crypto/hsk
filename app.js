@@ -481,27 +481,29 @@ function examScore(secs) {
   return { s, total, max: s.length * 100, pass: total >= s.length * 60 };
 }
 // shortcut: bài đang làm chỉ nằm trong bộ nhớ, tải lại trang là mất; lưu vào localStorage nếu người học hay bị mất bài.
-function startExam() {
-  const std = S.std, lv = V.lv, secs = buildExam(std, lv);
-  V.quiz = null; V.ex = { std, lv, secs, s: 0, i: 0, end: Date.now() + secs[0].min * 60000, arm: 0 };
+function startExam(practice, part) {
+  const std = S.std, lv = V.lv, secs = buildExam(std, lv).filter((p, k) => !(part >= 0) || k === part);
+  V.quiz = null; V.look = ""; V.ex = { std, lv, secs, practice: !!practice, part, s: 0, i: 0, end: Date.now() + secs[0].min * 60000, arm: 0 };
   render(); window.scrollTo(0, 0);
 }
 function nextSection() {
   const E = V.ex; try { speechSynthesis.cancel(); } catch (e) {}
-  E.arm = 0; E.i = 0;
+  E.arm = 0; E.i = 0; V.look = "";
   if (E.s + 1 < E.secs.length) { E.s++; E.end = Date.now() + E.secs[E.s].min * 60000; }
   else {
     E.done = true; E.res = examScore(E.secs);
-    S.exams = (S.exams || []).concat({ d: today(), lv: E.lv, std: E.std, total: E.res.total, max: E.res.max, pass: E.res.pass }).slice(-20);
-    const qs = E.secs.reduce((a, p) => a.concat(p.qs), []);
-    qs.forEach(q => { if (q.k === "type" && !correct(q)) markBad(q.w[0]); });
-    logAct("q", qs.filter(answered).length); logAct("ok", qs.filter(correct).length); save();
+    if (!E.practice) { // luyện đề đã ghi từng câu lúc chấm
+      S.exams = (S.exams || []).concat({ d: today(), lv: E.lv, std: E.std, total: E.res.total, max: E.res.max, pass: E.res.pass }).slice(-20);
+      const qs = E.secs.reduce((a, p) => a.concat(p.qs), []);
+      qs.forEach(q => { if (q.k === "type" && !correct(q)) markBad(q.w[0]); });
+      logAct("q", qs.filter(answered).length); logAct("ok", qs.filter(correct).length); save();
+    }
   }
   render(); window.scrollTo(0, 0);
 }
 const clock = () => { const s = Math.max(0, Math.ceil((V.ex.end - Date.now()) / 1000)); return Math.floor(s / 60) + ":" + pad(s % 60); };
 setInterval(() => {
-  if (!V.ex || V.ex.done) return;
+  if (!V.ex || V.ex.done || V.ex.practice) return;
   if (Date.now() >= V.ex.end) { toast("Hết giờ phần " + V.ex.secs[V.ex.s].name); return nextSection(); }
   const c = $("#clock"); if (c) c.textContent = clock();
 }, 500);
@@ -511,18 +513,66 @@ function examCard() {
   <p class="mu" style="margin:6px 0 10px">${examQs(S.std, V.lv)} câu, ${examMin(S.std, V.lv)} phút, ${EXAM[S.std][V.lv - 1].length === 3 ? "Nghe, Đọc, Viết" : "Nghe và Đọc"}. Bấm giờ từng phần, nộp xong mới biết đúng sai. Đề do app tự ghép, không phải đề thật của CTI, chưa có phần nói${V.lv > 2 ? " và viết đoạn văn" : ""}.</p>
   ${zhVoice ? "" : '<p class="warn">Máy này chưa thấy giọng đọc tiếng Trung, phần Nghe có thể không ra tiếng.</p>'}
   <button class="btn primary" style="width:100%" data-act="xstart">Vào phòng thi</button>
+  <p style="margin:14px 0 6px"><b>Luyện đề</b> <span class="mu">không bấm giờ, chấm từng câu, tra từ và gợi ý</span></p>
+  <div class="row">${EXAM[S.std][V.lv - 1].map((p, k) => `<button class="btn ghost" data-act="xpract" data-v="${k}">${PART[k]}</button>`).join("")}<button class="btn ghost" data-act="xpract" data-v="-1">Cả đề</button></div>
   ${hist.map(h => `<p class="mu" style="margin:8px 0 0">${esc(h.d.slice(8) + "/" + h.d.slice(5, 7))}: <b>${+h.total}/${+h.max}</b> ${h.pass ? "✓ Đạt" : "✗ Chưa đạt"}</p>`).join("")}</section>`;
+}
+/* ---------- Luyện đề: tra từ, gợi ý, chấm ngay ---------- */
+// Tách câu thành từ theo kho HSK (khớp dài nhất), chữ lẻ ngoài kho vẫn bấm được.
+function cut(text) {
+  const out = [], c = Array.from(text.replace(/ /g, ""));
+  for (let i = 0; i < c.length;) {
+    let n = 4; while (n > 1 && !byH(c.slice(i, i + n).join(""))) n--;
+    out.push(c.slice(i, i + n).join("")); i += n;
+  }
+  return out;
+}
+const lk = t => /[\u3400-\u9fff]/.test(t) ? `<button class="tok${V.look === t ? " on" : ""}" data-act="xlook" data-v="${esc(t)}">${esc(t)}</button>` : esc(t);
+const toks = text => cut(text).map(lk).join("");
+function lookBox() {
+  const t = V.look; if (!t) return "";
+  const w = byH(t), hv = w ? hvOf(w) : Array.from(t).map(c => HV[c] || "").join(" ").trim();
+  return `<div class="info look" role="status"><div><span class="hz">${esc(t)}</span> ${w ? pyHTML(w[1]) + " · " + esc(w[2]) : "chưa có trong kho HSK1–4"}</div>${hv ? `<div class="hv">Hán Việt: <b>${esc(hv)}</b></div>` : ""}${w ? radLine(w) : ""}<div class="ln-b">${sayBtn(t)}${w ? (S.weak[t] ? '<span class="mu">Đã có trong danh sách ôn</span>' : `<button class="btn ghost" data-act="xadd" data-v="${esc(t)}">+ Ôn từ này</button>`) : ""}</div></div>`;
+}
+function hint(q) {
+  if (q.k === "order") { placeNext(q, q.x); return; }
+  if (q.k === "type") { q.hinted = 1; return; }
+  q.hide = shuf(q.opts.map((o, j) => j).filter(j => q.opts[j] !== q.ans)).slice(0, 2);
+  if (q.hide.indexOf(q.pick) >= 0) q.pick = undefined;
+}
+function check(q) {
+  if (q.checked || !answered(q)) return;
+  q.checked = true; const ok = correct(q);
+  logAct("q"); if (ok) logAct("ok");
+  else { const h = q.k === "type" ? q.w[0] : q.k === "fill" ? q.ans : ""; if (h && byH(h)) markBad(h); } // vào danh sách ôn từ cũ
+  save(); beep(ok);
+}
+// phần giúp đỡ dưới mỗi câu khi luyện
+function helpHTML(q) {
+  const ok = q.checked && correct(q), zh = q.k === "mean" ? q.zh : q.k === "type" ? "" : q.k === "passage" ? "" : sentText(q.x);
+  const vi = q.k === "mean" ? q.ans : q.k === "passage" ? "" : q.k === "type" ? "" : q.x[1];
+  const chips = q.k === "fill" ? q.opts : q.k === "order" && !q.checked ? q.tiles.map(k => q.x[0].split(" ")[k]) : [];
+  const a = q.checked ? examAnswer(q) : null;
+  return `${q.checked ? `<div class="fb ${ok ? "ok" : "no"}" role="status"><b>${ok ? "✓ Đúng" : "✗ Chưa đúng"}</b>${ok ? "" : `<div>Đáp án: ${esc(a[1])}</div>`}${zh && q.k !== "mean" ? `<div class="hz sent">${toks(zh)}</div>` : ""}${vi ? `<div>${esc(vi)}</div>` : ""}</div>` : ""}
+  ${chips.length ? `<p class="ex-chips"><small class="mu">Tra từ:</small> ${chips.map(lk).join(" ")}</p>` : ""}
+  ${q.k === "type" && q.hinted && !q.checked ? `<p class="mu">Gợi ý: ${Array.from(q.w[0]).length} chữ${hvOf(q.w) ? ", Hán Việt <b>" + esc(hvOf(q.w)) + "</b>" : ""}.</p>${radLine(q.w)}` : ""}
+  ${lookBox()}
+  ${q.checked ? "" : `<div class="row c ex-tools">${q.hide ? "" : '<button class="btn ghost" data-act="xhint">💡 Gợi ý</button>'}${q.k === "order" || q.k === "type" ? `<button class="btn primary" data-act="xcheck">Kiểm tra</button>` : ""}</div>`}
+  <p class="mu" style="font-size:13px">Bấm vào chữ Hán có gạch chân để tra nghĩa.</p>`;
 }
 const passageHTML = l => `<div class="ex-pass">${l.s.map(s => `<p>${l.k === "Hội thoại" ? "<b>" + esc(s[0]) + "</b> " : ""}<span class="hz">${esc(s[1].replace(/ /g, ""))}</span></p>`).join("")}</div>`;
 const audioText = q => q.k === "mean" ? q.zh : q.l.s.map(s => s[1].replace(/ /g, "")).join("");
 function examBody(q) {
-  const opts = hz => `<div class="opts">${q.opts.map((o, j) => `<button class="opt ${q.pick === j ? "sel" : ""}${hz ? " big" : ""}" data-act="xpick" data-v="${j}" aria-pressed="${q.pick === j}"><span class="k">${j + 1}</span><span${hz ? ' class="hz"' : ""}>${esc(o)}</span></button>`).join("")}</div>`;
-  const play = () => `<div class="q-prompt"><button class="btn primary" data-act="xplay"${(q.plays || 0) >= 2 ? " disabled" : ""}>${ICON.sound} Nghe (còn ${2 - (q.plays || 0)} lần)</button></div>`;
-  if (q.k === "mean") return `<p class="mu">${q.audio ? "Nghe câu rồi chọn nghĩa đúng." : "Câu này nghĩa là gì?"}</p>${q.audio ? play() : `<div class="q-prompt"><div class="hz sent">${esc(q.zh)}</div></div>`}${opts()}`;
-  if (q.k === "passage") return `<p class="mu">${q.audio ? "Nghe đoạn này rồi trả lời." : "Đọc rồi trả lời."}</p>${q.audio ? play() : passageHTML(q.l)}<p><b>${esc(q.ask)}</b></p>${opts()}`;
-  if (q.k === "fill") return `<p class="mu">Chọn từ điền vào chỗ trống.</p><div class="q-prompt"><div class="hz sent">${q.x[0].split(" ").map((t, k) => k === q.x[2] ? '<span class="gap">＿＿</span>' : esc(t)).join("")}</div></div>${opts(true)}`;
-  if (q.k === "type") return `<p class="mu">Viết chữ Hán cho pinyin này.</p><div class="q-prompt"><div class="vn">${esc(q.w[1])}</div><div class="en">${esc(q.w[2])}</div></div><input id="xans" class="ex-in hz" lang="zh-CN" autocomplete="off" aria-label="Chữ Hán" value="${esc(q.text)}">`;
-  const tok = q.x[0].split(" "), tile = (k, act) => `<button class="tile hz" data-act="${act}" data-v="${k}">${esc(tok[k])}</button>`;
+  const P = V.ex.practice, off = j => q.checked || (q.hide && q.hide.indexOf(j) >= 0);
+  const opts = hz => `<div class="opts">${q.opts.map((o, j) => `<button class="opt ${q.checked ? (o === q.ans ? "g" : j === q.pick ? "b" : "") : q.pick === j ? "sel" : ""}${hz ? " big" : ""}" data-act="xpick" data-v="${j}" aria-pressed="${q.pick === j}"${off(j) ? " disabled" : ""}><span class="k">${j + 1}</span><span${hz ? ' class="hz"' : ""}>${esc(o)}</span></button>`).join("")}</div>`;
+  const play = () => `<div class="q-prompt"><button class="btn primary" data-act="xplay"${!P && (q.plays || 0) >= 2 ? " disabled" : ""}>${ICON.sound} ${P ? "Nghe" : "Nghe (còn " + (2 - (q.plays || 0)) + " lần)"}</button>${P && !q.checked && !q.shown ? ' <button class="btn ghost" data-act="xshow">Xem chữ</button>' : ""}</div>`;
+  const seen = q.shown || q.checked, line = () => `<div class="q-prompt"><div class="hz sent">${P ? toks(q.zh) : esc(q.zh)}</div></div>`;
+  const doc = () => !P ? passageHTML(q.l) : `<div class="ex-pass">${q.l.s.map(s => `<p>${q.l.k === "Hội thoại" ? "<b>" + esc(s[0]) + "</b> " : ""}<span class="hz">${toks(s[1])}</span>${q.vi ? `<br><small class="mu">${esc(s[2])}</small>` : ""}</p>`).join("")}</div><button class="linklike" data-act="xvi">${q.vi ? "Ẩn" : "Xem"} bản dịch</button>`;
+  if (q.k === "mean") return `<p class="mu">${q.audio ? "Nghe câu rồi chọn nghĩa đúng." : "Câu này nghĩa là gì?"}</p>${q.audio ? play() + (P && seen ? line() : "") : line()}${opts()}`;
+  if (q.k === "passage") return `<p class="mu">${q.audio ? "Nghe đoạn này rồi trả lời." : "Đọc rồi trả lời."}</p>${q.audio ? play() + (P && seen ? doc() : "") : doc()}<p><b>${esc(q.ask)}</b></p>${opts()}`;
+  if (q.k === "fill") return `<p class="mu">Chọn từ điền vào chỗ trống.</p><div class="q-prompt"><div class="hz sent">${q.x[0].split(" ").map((t, k) => k === q.x[2] ? '<span class="gap">＿＿</span>' : P ? lk(t) : esc(t)).join("")}</div></div>${opts(true)}`;
+  if (q.k === "type") return `<p class="mu">Viết chữ Hán cho pinyin này.</p><div class="q-prompt"><div class="vn">${esc(q.w[1])}</div><div class="en">${esc(q.w[2])}</div></div><input id="xans" class="ex-in hz" lang="zh-CN" autocomplete="off" aria-label="Chữ Hán" value="${esc(q.text)}"${q.checked ? " disabled" : ""}>`;
+  const tok = q.x[0].split(" "), tile = (k, act) => `<button class="tile hz" data-act="${act}" data-v="${k}"${q.checked ? " disabled" : ""}>${esc(tok[k])}</button>`;
   return `<p class="mu">Xếp thành câu đúng.</p><div class="q-prompt"><div class="vn">${esc(q.x[1])}</div></div><div class="line">${q.line.map(k => tile(k, "xuntile")).join("")}</div><div class="tiles">${q.tiles.filter(k => q.line.indexOf(k) < 0).map(k => tile(k, "xtile")).join("")}</div>`;
 }
 function examAnswer(q) {
@@ -530,23 +580,29 @@ function examAnswer(q) {
   if (q.k === "order") return [q.line.map(k => q.x[0].split(" ")[k]).join(""), sentText(q.x), q.x[1]];
   return [q.pick === undefined ? "" : q.opts[q.pick], q.ans, q.k === "mean" ? q.zh : q.k === "fill" ? sentText(q.x) + " · " + q.x[1] : q.ask];
 }
+// nghĩa từng từ trong câu, để xem lại sau khi nộp
+function gloss(q) {
+  const zh = q.k === "mean" ? q.zh : q.k === "fill" || q.k === "order" ? sentText(q.x) : q.k === "type" ? q.w[0] : "", seen = {};
+  const list = cut(zh).map(byH).filter(w => w && !seen[w[0]] && (seen[w[0]] = 1));
+  return list.length ? `<details><summary>Nghĩa từng từ</summary>${list.map(w => `<div><span class="hz">${esc(w[0])}</span> ${pyHTML(w[1])} · ${esc(w[2])}</div>`).join("")}</details>` : "";
+}
 function examResult() {
   const E = V.ex, r = E.res, wrong = [];
   E.secs.forEach(p => p.qs.forEach((q, i) => { if (!correct(q)) wrong.push([p.name, i, q]); }));
-  return `${r.pass ? petals() : ""}<section class="card center">${ring(r.total / r.max, r.total + "", "trên " + r.max)}<h2 style="margin-top:8px">${r.pass ? "Đạt! 🎉" : "Chưa đạt, cố thêm nhé"}</h2><p class="mu">Cần ${r.max * .6} điểm để đạt.</p>
+  return `${r.pass ? petals() : ""}<section class="card center">${ring(r.total / r.max, r.total + "", "trên " + r.max)}<h2 style="margin-top:8px">${E.practice ? "Luyện xong!" : r.pass ? "Đạt! 🎉" : "Chưa đạt, cố thêm nhé"}</h2><p class="mu">${E.practice ? "Điểm luyện, không tính vào lịch sử thi thử." : "Cần " + r.max * .6 + " điểm để đạt."}</p>
   <div class="parts">${E.secs.map((p, k) => `<div><b>${r.s[k]}/100</b><small>${p.name} · đúng ${p.qs.filter(correct).length}/${p.qs.length}</small></div>`).join("")}</div>
-  <div class="row c"><button class="btn primary" data-act="xstart">Làm đề khác</button><button class="btn ghost" data-act="xclose">Đóng</button></div></section>
-  ${wrong.length ? `<section class="card"><h3>Xem lại ${wrong.length} câu sai</h3>${wrong.map(w => { const a = examAnswer(w[2]); return `<div class="ex-wrong"><small class="mu">${w[0]} câu ${w[1] + 1}</small><div>${esc(a[2])}</div><div>Bạn: <span class="no">${esc(a[0] || "bỏ trống")}</span></div><div>Đúng: <span class="ok">${esc(a[1])}</span></div>${w[2].k === "passage" ? `<details><summary>Xem đoạn văn</summary>${passageHTML(w[2].l)}</details>` : ""}${w[2].k === "mean" ? sayBtn(w[2].zh) : ""}</div>`; }).join("")}</section>` : ""}`;
+  <div class="row c"><button class="btn primary" data-act="${E.practice ? "xmore" : "xstart"}">Làm đề khác</button><button class="btn ghost" data-act="xclose">Đóng</button></div></section>
+  ${wrong.length ? `<section class="card"><h3>Xem lại ${wrong.length} câu sai</h3>${wrong.map(w => { const a = examAnswer(w[2]); return `<div class="ex-wrong"><small class="mu">${w[0]} câu ${w[1] + 1}</small><div>${esc(a[2])}</div><div>Bạn: <span class="no">${esc(a[0] || "bỏ trống")}</span></div><div>Đúng: <span class="ok">${esc(a[1])}</span></div>${w[2].k === "passage" ? `<details><summary>Xem đoạn văn</summary>${passageHTML(w[2].l)}</details>` : ""}${w[2].k === "mean" ? sayBtn(w[2].zh) : ""}${gloss(w[2])}</div>`; }).join("")}</section>` : ""}`;
 }
 function examView() {
   const E = V.ex; if (E.done) return examResult();
   const p = E.secs[E.s], q = p.qs[E.i], last = E.i === p.qs.length - 1, miss = p.qs.filter(x => !answered(x)).length;
-  return `<div class="deck-h"><span>HSK${E.lv} · ${p.name} (${E.s + 1}/${E.secs.length})</span><b class="ex-clock">⏱ <span id="clock">${clock()}</span></b><button class="pill" data-act="xquit">${E.arm === "q" ? "Bấm lần nữa để bỏ bài" : "✕ Bỏ bài"}</button></div>
-  <section class="card"><small class="mu">Câu ${E.i + 1}/${p.qs.length}</small>${examBody(q)}</section>
+  return `<div class="deck-h"><span>HSK${E.lv} · ${p.name} (${E.s + 1}/${E.secs.length})</span>${E.practice ? `<b>Luyện · đúng ${p.qs.filter(x => x.checked && correct(x)).length}/${p.qs.filter(x => x.checked).length}</b>` : `<b class="ex-clock">⏱ <span id="clock">${clock()}</span></b>`}<button class="pill" data-act="xquit">${E.arm === "q" ? "Bấm lần nữa để bỏ bài" : "✕ Bỏ bài"}</button></div>
+  <section class="card"><small class="mu">Câu ${E.i + 1}/${p.qs.length}</small>${examBody(q)}${E.practice ? helpHTML(q) : ""}</section>
   <div class="row c ex-nav"><button class="btn ghost" data-act="xgo" data-v="${E.i - 1}"${E.i ? "" : " disabled"}>← Câu trước</button>${last ? "" : `<button class="btn primary" data-act="xgo" data-v="${E.i + 1}">Câu sau →</button>`}</div>
   <div class="ex-dots">${p.qs.map((x, i) => `<button class="${answered(x) ? "done" : ""}${i === E.i ? " now" : ""}" data-act="xgo" data-v="${i}" aria-label="Câu ${i + 1}${answered(x) ? ", đã trả lời" : ""}">${i + 1}</button>`).join("")}</div>
-  <button class="btn ${last ? "primary" : "ghost"}" style="width:100%" data-act="xsubmit">${E.arm === "s" ? "Còn " + miss + " câu trống. Bấm lần nữa để nộp" : E.s + 1 < E.secs.length ? "Nộp phần " + p.name + ", sang phần " + E.secs[E.s + 1].name : "Nộp bài"}</button>
-  <p class="mu" style="font-size:13px">Đã nộp một phần thì không quay lại được.</p>`;
+  <button class="btn ${last ? "primary" : "ghost"}" style="width:100%" data-act="xsubmit">${E.arm === "s" ? "Còn " + miss + " câu trống. Bấm lần nữa để nộp" : E.practice ? (E.s + 1 < E.secs.length ? "Sang phần " + E.secs[E.s + 1].name : "Kết thúc luyện") : E.s + 1 < E.secs.length ? "Nộp phần " + p.name + ", sang phần " + E.secs[E.s + 1].name : "Nộp bài"}</button>
+  ${E.practice ? "" : '<p class="mu" style="font-size:13px">Đã nộp một phần thì không quay lại được.</p>'}`;
 }
 const exQ = () => V.ex && !V.ex.done && V.ex.secs[V.ex.s].qs[V.ex.i];
 
@@ -1020,11 +1076,19 @@ const ACT = {
   lmore: () => { if (V.ls.review) startReview(); else { const L = V.ls; startLesson(L.list, L.day, L.idx, L.title); } render(); },
   greview: () => startReview(),
   xstart: () => startExam(),
-  xpick: v => { const q = exQ(); if (q) { q.pick = +v; render(); } },
-  xplay: () => { const q = exQ(); if (!q || (q.plays || 0) >= 2) return; q.plays = (q.plays || 0) + 1; say(audioText(q)); render(); },
-  xtile: v => { const q = exQ(); if (q) { q.line.push(+v); render(); } },
-  xuntile: v => { const q = exQ(); if (q) { q.line = q.line.filter(k => k !== +v); render(); } },
-  xgo: v => { try { speechSynthesis.cancel(); } catch (e) {} V.ex.i = +v; V.ex.arm = 0; render(); window.scrollTo(0, 0); },
+  xpract: v => startExam(true, +v),
+  xmore: () => startExam(true, V.ex.part),
+  xpick: v => { const q = exQ(); if (!q || q.checked) return; q.pick = +v; if (V.ex.practice) check(q); render(); },
+  xplay: () => { const q = exQ(); if (!q || (!V.ex.practice && (q.plays || 0) >= 2)) return; q.plays = (q.plays || 0) + 1; say(audioText(q)); render(); },
+  xtile: v => { const q = exQ(); if (q && !q.checked) { q.line.push(+v); render(); } },
+  xuntile: v => { const q = exQ(); if (q && !q.checked) { q.line = q.line.filter(k => k !== +v); render(); } },
+  xshow: () => { exQ().shown = true; render(); },
+  xvi: () => { const q = exQ(); q.vi = !q.vi; render(); },
+  xlook: v => { V.look = V.look === v ? "" : v; if (V.look) say(v); render(); },
+  xadd: v => { if (!S.weak[v]) { markBad(v); save(); toast("Đã thêm " + v + " vào danh sách ôn"); } render(); },
+  xhint: () => { const q = exQ(); if (q && !q.checked) { hint(q); render(); } },
+  xcheck: () => { const q = exQ(); if (!q) return; if (!answered(q)) return toast("Làm xong câu rồi hãy kiểm tra"); check(q); render(); },
+  xgo: v => { try { speechSynthesis.cancel(); } catch (e) {} V.ex.i = +v; V.ex.arm = 0; V.look = ""; render(); window.scrollTo(0, 0); },
   xsubmit: () => { const E = V.ex; if (E.arm !== "s" && !E.secs[E.s].qs.every(answered)) { E.arm = "s"; return render(); } nextSection(); },
   xquit: () => { if (V.ex.arm !== "q") { V.ex.arm = "q"; return render(); } V.ex = null; try { speechSynthesis.cancel(); } catch (e) {} render(); },
   xclose: () => { V.ex = null; render(); window.scrollTo(0, 0); },
