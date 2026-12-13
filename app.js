@@ -18,9 +18,10 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, assess: [], tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 ["done", "known", "weak", "steps", "log", "wrote", "srs"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
+if (!Array.isArray(S.assess)) S.assess = [];
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- Biểu tượng ---------- */
@@ -292,6 +293,44 @@ function startSentences(lv) {
   if (mock) { const k = Math.round(items.length * .4); V.quiz.parts = items.map((x, j) => j < k ? "hear" : j < 2 * k ? "fill" : "order"); V.quiz.score = {}; V.quiz.start = Date.now(); }
   makeOpts(); go("quiz");
 }
+/* ---------- Đánh giá năng lực ---------- */
+// Mỗi kỹ năng: kiểu câu dùng để đo, bài nên làm khi còn yếu và khi đã mạnh.
+const SKILLS = [
+  { name: "Từ vựng", modes: ["hv", "vh"], weak: ["hv", "Mỗi ngày học một ít thẻ từ, làm mục “Ôn hôm nay” để khỏi quên, rồi luyện lại Chữ → nghĩa."], strong: ["type", "Tự nhớ ra từ mà không cần đáp án để chọn: luyện Gõ từ."] },
+  { name: "Thanh điệu", modes: ["py"], weak: ["py", "Để ý màu thanh điệu trên chữ, bấm loa nghe rồi đọc nhại theo từng từ."], strong: ["listen", "Chuyển sang phân biệt bằng tai: luyện kiểu Nghe."] },
+  { name: "Nghe", modes: ["listen", "hear"], weak: ["listen", "Nghe từng từ cho quen trước, rồi mới nghe cả câu. Có thể giảm tốc độ đọc trong Cài đặt."], strong: ["hear", "Tăng tốc độ đọc trong Cài đặt rồi luyện Nghe câu."] },
+  { name: "Dùng từ trong câu", modes: ["fill"], weak: ["fill", "Đọc lại mẫu câu ở mục Ngữ pháp, luyện Điền từ, câu nào sai thì đọc to cả câu."], strong: ["mock", "Thử sức với bài Thi thử."] },
+  { name: "Trật tự câu", modes: ["order"], weak: ["order", "Nhớ khung câu: ai – khi nào – ở đâu – làm gì. Luyện Xếp câu và xem mục Ngữ pháp."], strong: ["mock", "Thử sức với bài Thi thử."] }
+];
+const skillScore = score => SKILLS.map(s => s.modes.reduce((t, m) => { const p = score[m] || [0, 0]; return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]));
+const grade = r => r >= .8 ? ["good", "Điểm mạnh"] : r >= .5 ? ["mid", "Cần luyện thêm"] : ["low", "Điểm yếu"];
+function startAssess(lv) {
+  const W4 = lvl(lv), w = shuf(W4).slice(0, 16), s = shuf(ST[lv]).slice(0, 14);
+  const parts = "hv hv hv hv vh vh vh vh py py py py py listen listen listen hear hear hear hear fill fill fill fill fill fill order order order order".split(" ");
+  V.quiz = { assess: true, lv, mode: parts[0], t: "Đánh giá HSK" + lv, items: w.concat(s), parts, pool: W4, score: {}, start: Date.now(), n: 0, ok: 0, wrong: [], pick: null, day: null, played: 0 };
+  makeOpts(); go("quiz");
+}
+const lastAssess = (lv, skip) => S.assess.filter(h => h && h.s && h.lv === lv && h.std === S.std).slice(skip ? -1 - skip : -1)[0];
+const drillBtn = (mode, cls) => `<button class="btn ${cls}" data-act="drill" data-v="${mode}">Luyện ${QM[mode][0]}</button>`;
+function reportView(Q) {
+  const sc = skillScore(Q.score), prev = S.assess.filter(h => h && h.s && h.lv === Q.lv && h.std === S.std).slice(-2, -1)[0];
+  const rows = SKILLS.map((k, i) => ({ k, ok: sc[i][0], n: sc[i][1], r: sc[i][0] / sc[i][1], old: prev && prev.s[i] && prev.s[i][1] ? prev.s[i][0] / prev.s[i][1] : null })).sort((a, b) => a.r - b.r);
+  const todo = rows.filter(x => x.r < .8);
+  return `<section class="card"><h3>Điểm mạnh và điểm yếu</h3><p class="mu" style="margin:6px 0 0">${todo.length ? "Nên luyện trước: <b>" + todo.slice(0, 2).map(x => x.k.name).join(", ") + "</b>." : "Cả năm kỹ năng đều tốt. Hãy thử cấp cao hơn hoặc bài Thi thử."}</p>
+  ${rows.map(x => { const g = grade(x.r), tip = x.r >= .8 ? x.k.strong : x.k.weak, d = x.old === null ? null : Math.round((x.r - x.old) * 100);
+    return `<div class="skill ${g[0]}"><div class="skill-h"><b>${x.k.name}</b><span>${g[1]}</span></div><div class="bar"><i style="width:${Math.round(x.r * 100)}%"></i></div>
+    <small class="mu">Đúng ${x.ok}/${x.n}${d === null ? "" : d === 0 ? " · bằng lần trước" : " · " + (d > 0 ? "tăng " : "giảm ") + Math.abs(d) + "% so với lần trước"}</small><p>${tip[1]}</p>${drillBtn(tip[0], x.r >= .8 ? "ghost" : "primary")}</div>`; }).join("")}
+  <p class="mu" style="font-size:13px">Mỗi kỹ năng chỉ có vài câu nên kết quả để tham khảo. Máy không có giọng tiếng Trung thì bỏ qua phần Nghe.</p></section>`;
+}
+function assessCard() {
+  const h = lastAssess(V.lv);
+  let last = "";
+  if (h) {
+    const low = SKILLS.map((k, i) => ({ k, r: h.s[i] && h.s[i][1] ? h.s[i][0] / h.s[i][1] : 1 })).sort((a, b) => a.r - b.r)[0];
+    last = `<p class="mu" style="margin:10px 0 8px">Lần gần nhất (${esc(String(h.d).slice(8))}/${esc(String(h.d).slice(5, 7))}): ${low.r < .8 ? "yếu nhất là <b>" + low.k.name + "</b>" : "cả năm kỹ năng đều tốt"}.</p>${low.r < .8 ? drillBtn(low.k.weak[0], "ghost") : ""}`;
+  }
+  return `<section class="card"><h3>Đánh giá năng lực HSK${V.lv}</h3><p class="mu" style="margin:6px 0 10px">30 câu, khoảng 10 phút, không có gợi ý. Xong sẽ chỉ ra điểm mạnh, điểm yếu và bài nên luyện.</p><button class="btn primary" style="width:100%" data-act="assess">Bắt đầu đánh giá</button>${last}</section>`;
+}
 function makeOpts() {
   const Q = V.quiz, a = Q.items[Q.n]; if (!a) return; Q.pick = null; Q.played = 0; Q.opts = null; Q.right = false; Q.hint = false; Q.hide = []; Q.draft = "";
   if (Q.parts) Q.mode = Q.parts[Q.n];
@@ -315,17 +354,18 @@ function makeOpts() {
 function viewQuiz() {
   const Q = V.quiz;
   const modes = `<div class="modes">${Object.keys(QM).map(k => `<button class="mode ${S.qmode === k ? "on" : ""}" data-act="qm" data-v="${k}"><b>${QM[k][0]}</b><small>${QM[k][1]}</small></button>`).join("")}</div>`;
-  if (!Q) return lvBar() + `<section class="card"><h3>Chọn kiểu câu hỏi</h3>${modes}<button class="btn primary" style="width:100%" data-act="qstart">${isSentence(S.qmode) ? (S.qmode === "mock" ? "Thi thử HSK" + V.lv + " · " + Math.min(25, ST[V.lv].length) + " câu" : "Làm 10 câu HSK" + V.lv) : V.src === "weak" ? "Kiểm tra từ hay sai" : "Làm 20 câu HSK" + V.lv}</button></section>`;
+  if (!Q) return lvBar() + (V.src === "weak" ? "" : assessCard()) + `<section class="card"><h3>Chọn kiểu câu hỏi</h3>${modes}<button class="btn primary" style="width:100%" data-act="qstart">${isSentence(S.qmode) ? (S.qmode === "mock" ? "Thi thử HSK" + V.lv + " · " + Math.min(25, ST[V.lv].length) + " câu" : "Làm 10 câu HSK" + V.lv) : V.src === "weak" ? "Kiểm tra từ hay sai" : "Làm 20 câu HSK" + V.lv}</button></section>`;
   const a = Q.items[Q.n];
   if (!a) {
     if (Q.day) step(Q.day, "t");
     const pct = Q.ok / Q.items.length;
     return `${pct >= .7 ? petals() : ""}<section class="card center">${ring(pct, Math.round(pct * 100) + "%", Q.ok + "/" + Q.items.length + " câu")}<h2 style="margin-top:8px">${pct >= .9 ? "Xuất sắc!" : pct >= .7 ? "Tốt lắm!" : pct >= .5 ? "Cố thêm chút nữa" : "Cần ôn lại"}</h2>
-      ${Q.parts ? `<div class="parts">${Object.keys(Q.score).map(k => `<div><b>${Q.score[k][0]}/${Q.score[k][1]}</b><small>${QM[k][0]}</small></div>`).join("")}</div><p class="mu">Thời gian làm: ${Math.floor(Q.secs / 60)} phút ${Q.secs % 60} giây</p>` : ""}
+      ${Q.parts && !Q.assess ? `<div class="parts">${Object.keys(Q.score).map(k => `<div><b>${Q.score[k][0]}/${Q.score[k][1]}</b><small>${QM[k][0]}</small></div>`).join("")}</div><p class="mu">Thời gian làm: ${Math.floor(Q.secs / 60)} phút ${Q.secs % 60} giây</p>` : ""}
       ${Q.hinted ? `<p class="mu">Dùng gợi ý: ${Q.hinted} câu.</p>` : ""}
-      ${Q.wrong.length ? `<p class="mu">${Q.lv ? "Xem lại các câu sai bên dưới." : "Các từ sai đã vào danh sách \"Hay sai\" để ôn lại."}</p>` : ""}</section>
-      ${Q.wrong.length ? `<section class="card"><h3>${Q.lv ? "Câu" : "Từ"} trả lời sai</h3>${Q.wrong.map(Q.lv ? sentRow : wordRow).join("")}</section>` : ""}
-      <div class="row c"><button class="btn ghost" data-act="qre">Làm lại</button>${Q.wrong.length && !Q.lv ? `<button class="btn ghost" data-act="qwrong">Học lại từ sai</button>` : ""}<button class="btn primary" data-act="qnew">Bài khác</button></div>`;
+      ${Q.wrong.length ? `<p class="mu">${Q.assess ? "Từ sai đã vào danh sách \"Hay sai\". Các câu sai xem bên dưới." : Q.lv ? "Xem lại các câu sai bên dưới." : "Các từ sai đã vào danh sách \"Hay sai\" để ôn lại."}</p>` : ""}</section>
+      ${Q.assess ? reportView(Q) : ""}
+      ${Q.wrong.length ? `<section class="card"><h3>${Q.assess ? "Câu và từ" : Q.lv ? "Câu" : "Từ"} trả lời sai</h3>${Q.wrong.map(x => typeof x[2] === "number" ? sentRow(x) : wordRow(x)).join("")}</section>` : ""}
+      <div class="row c"><button class="btn ghost" data-act="qre">Làm lại</button>${Q.wrong.some(x => typeof x[2] !== "number") ? `<button class="btn ghost" data-act="qwrong">Học lại từ sai</button>` : ""}<button class="btn primary" data-act="qnew">Bài khác</button></div>`;
   }
   const mode = Q.mode, ansd = Q.pick !== null, big = mode !== "hv";
   const body = isSentence(mode) || mode === "type" ? null : true;
@@ -347,7 +387,7 @@ function hintText(Q, a) {
   else parts.unshift("Pinyin: <b>" + esc(a[1]) + "</b>");
   return parts.join(" · ");
 }
-const hintBox = (Q, a) => `<div class="hint-box">${Q.hint && Q.mode !== "order" ? `<div>${hintText(Q, a)}</div>` : `<button class="btn ghost" data-act="hint">💡 ${Q.mode === "order" ? "Gợi ý ô tiếp theo" : "Gợi ý"}</button>`}</div>`;
+const hintBox = (Q, a) => Q.assess ? "" : `<div class="hint-box">${Q.hint && Q.mode !== "order" ? `<div>${hintText(Q, a)}</div>` : `<button class="btn ghost" data-act="hint">💡 ${Q.mode === "order" ? "Gợi ý ô tiếp theo" : "Gợi ý"}</button>`}</div>`;
 // Giữ phần đầu đã xếp đúng rồi đặt thêm một ô, theo trật tự được chấp nhận nào khớp dài nhất.
 function placeNext(Q, a) {
   const tok = a[0].split(" ");
@@ -518,8 +558,10 @@ function answer(ok) {
   if (ok) Q.ok++; else Q.wrong.push(a);
   if (Q.hint) Q.hinted = (Q.hinted || 0) + 1;
   if (Q.parts) { const p = Q.score[Q.mode] || (Q.score[Q.mode] = [0, 0]); p[1]++; if (ok) p[0]++; if (Q.n === Q.items.length - 1) Q.secs = Math.round((Date.now() - Q.start) / 1000); }
-  if (!Q.lv) { if (!ok) markBad(a[0]); else if (!Q.hint) markGood(a[0]); }
-  logAct("q"); if (ok) logAct("ok"); save(); say(Q.lv ? sentText(a) : a[0]); render();
+  if (!isSentence(Q.mode)) { if (!ok) markBad(a[0]); else if (!Q.hint) markGood(a[0]); }
+  logAct("q"); if (ok) logAct("ok"); save(); say(isSentence(Q.mode) ? sentText(a) : a[0]);
+  if (Q.assess && Q.n === Q.items.length - 1) S.assess = S.assess.concat({ d: today(), lv: Q.lv, std: S.std, s: skillScore(Q.score) }).slice(-20);
+  save(); render();
 }
 // Gõ từ: chấp nhận mọi từ có cùng nghĩa tiếng Việt; pinyin không xét dấu thanh.
 function typedOk(a, text) {
@@ -528,7 +570,7 @@ function typedOk(a, text) {
 }
 function validBackup(o) {
   const obj = x => !!x && typeof x === "object", ok = (k, f) => !(k in o) || f(o[k]);
-  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) &&
+  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote", "srs"].every(k => ok(k, obj)) && ok("assess", Array.isArray) &&
     ["start", "end"].every(k => ok(k, v => /^\d{4}-\d\d-\d\d$/.test(v))) &&
     ok("std", v => v === "n" || v === "o") && ok("goal", v => !!GOALS[v]) && ok("qmode", v => !!QM[v]);
 }
@@ -588,8 +630,10 @@ const ACT = {
     answer([a[0]].concat(a[4] || []).map(plain).indexOf(Q.line.map(k => tok[k]).join("")) >= 0);
   },
   qnext: () => { V.quiz.n++; makeOpts(); render(); },
-  qre: () => { const Q = V.quiz; if (Q.lv) { S.qmode = Q.kind; startSentences(Q.lv); } else startQuiz(Q.list, Q.t, Q.day, Q.idx); },
-  qwrong: () => startDeck(V.quiz.wrong, "Từ vừa làm sai"),
+  assess: () => startAssess(V.lv),
+  drill: m => { const lv = V.quiz ? V.quiz.lv : V.lv; V.lv = lv; V.src = "lv"; S.qmode = m; save(); if (isSentence(m)) startSentences(lv); else startQuiz(lvl(lv), "HSK" + lv); },
+  qre: () => { const Q = V.quiz; if (Q.assess) startAssess(Q.lv); else if (Q.lv) { S.qmode = Q.kind; startSentences(Q.lv); } else startQuiz(Q.list, Q.t, Q.day, Q.idx); },
+  qwrong: () => startDeck(V.quiz.wrong.filter(x => typeof x[2] !== "number"), "Từ vừa làm sai"),
   qnew: () => { V.quiz = null; render(); },
   anim: () => animateAll(),
   hwquiz: () => quizAll(0),
@@ -608,7 +652,7 @@ const ACT = {
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs"].forEach(k => S[k] = {}); dropLists(); save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs"].forEach(k => S[k] = {}); S.assess = []; dropLists(); save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {

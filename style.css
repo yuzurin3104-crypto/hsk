@@ -272,3 +272,8 @@ body::after{z-index:40;opacity:.09;background-image:url("data:image/svg+xml,%3Cs
 .parts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:10px}.parts div{display:grid;min-width:84px;margin:4px;padding:10px 12px;border-radius:14px;background:var(--bg2)}.parts b{font-size:22px}.parts small{color:var(--mu)}
 .src-h{margin:20px 0 10px}
 .hint-box{text-align:center;margin-top:14px}.hint-box .hz{display:block;font-size:24px}.opt:disabled:not(.g):not(.b){opacity:.35;cursor:default}
+.skill{margin-top:16px;padding-top:14px;border-top:1px solid var(--ln)}.skill p{margin:6px 0 10px;font-size:15px}
+.skill-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.skill-h span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.skill.good .skill-h span{background:var(--oks);color:var(--ok)}.skill.good .bar i{background:var(--ok)}
+.skill.mid .skill-h span{background:var(--golds);color:var(--gold)}.skill.mid .bar i{background:var(--gold)}
+.skill.low .skill-h span{background:var(--bads);color:var(--bad)}.skill.low .bar i{background:var(--bad)}
