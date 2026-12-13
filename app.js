@@ -114,7 +114,7 @@ function plan() {
 const withWeak = list => { const h = new Set(list.map(w => w[0])); return list.concat(weakList().filter(w => !h.has(w[0])).slice(0, 10)); };
 
 /* ---------- Trạng thái màn hình (không lưu) ---------- */
-const V = { lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, wDone: {}, sel: null, resetArm: 0 };
+const V = { lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, wDone: {}, sel: null, resetArm: 0, setOpen: false };
 
 /* ---------- Khung chung ---------- */
 function renderNav() {
@@ -174,7 +174,7 @@ function viewPlan() {
     ${levels().map(l => { const L = lvl(l), k = L.filter(w => S.known[w[0]]).length; return `<div class="lvbar"><span>HSK${l}</span><div class="bar"><i style="width:${(k / L.length * 100).toFixed(1)}%"></i></div><small>${k}/${L.length}</small></div>`; }).join("")}
     ${wl.length ? `<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="weakstudy">Học từ hay sai</button><button class="btn ghost" data-act="weaktest">Kiểm tra từ hay sai</button></div>` : ""}</section>`;
 
-  const set = `<details class="card set"><summary><h3>Cài đặt & sao lưu</h3></summary>
+  const set = `<details class="card set"${V.setOpen ? " open" : ""}><summary><h3>Cài đặt & sao lưu</h3></summary>
     <label>Mục tiêu<select id="goal">${Object.keys(GOALS).map(k => `<option value="${k}"${S.goal == k ? " selected" : ""}>${GOALS[k]}</option>`).join("")}</select></label>
     <label>Bộ từ vựng<select id="std"><option value="n"${S.std === "n" ? " selected" : ""}>Chuẩn mới HSK 3.0 (thi từ 13/12/2026)</option><option value="o"${S.std === "o" ? " selected" : ""}>Chuẩn cũ HSK 2.0 (giáo trình cũ)</option></select></label>
     <div class="two"><label>Bắt đầu<input type="date" id="st" value="${S.start}"></label><label>Kết thúc<input type="date" id="en" value="${S.end}"></label></div>
@@ -195,6 +195,7 @@ function bindPlan() {
   on("st", e => { if (e.target.value && e.target.value < S.end) { S.start = e.target.value; V.sel = null; save(); render(); } else toast("Ngày bắt đầu phải trước ngày kết thúc"); });
   on("en", e => { if (e.target.value && e.target.value > S.start) { S.end = e.target.value; V.sel = null; save(); render(); } else toast("Ngày kết thúc phải sau ngày bắt đầu"); });
   on("tc", e => { S.tc = e.target.checked; save(); });
+  const d = $("details.set"); if (d) d.ontoggle = () => { V.setOpen = d.open; };
   const r = $("#rate"); if (r) r.oninput = e => { S.rate = +e.target.value; $("#rv").textContent = S.rate; save(); };
 }
 
@@ -250,7 +251,7 @@ function viewQuiz() {
   const mode = S.qmode, ansd = Q.pick !== null, big = mode !== "hv";
   const prompt = mode === "hv" || mode === "py" ? `<div class="hz xl">${esc(a[0])}</div>` : mode === "vh" ? `<div class="vn">${esc(a[2])}</div><div class="en">${esc(a[3] || "")}</div>` : `<button class="btn primary" data-act="say" data-t="${esc(a[0])}" style="font-size:20px;padding:18px 28px">${ICON.sound} Nghe lại</button>`;
   const label = o => mode === "py" ? esc(o) : mode === "hv" ? esc(o[2]) : `<span class="hz">${esc(o[0])}</span>`;
-  return `<div class="deck-h"><span>${esc(Q.t)} · ${QM[mode][0]}</span><span>Câu ${Q.n + 1}/${Q.items.length} · đúng ${Q.ok}</span></div><div class="bar"><i style="width:${(Q.n / Q.items.length * 100).toFixed(1)}%"></i></div>
+  return `<div class="deck-h"><span>${esc(Q.t)} · ${QM[mode][0]}</span><span>Câu ${Q.n + 1}/${Q.items.length} · đúng ${Q.ok}</span><button class="pill" data-act="qnew">✕ Thoát</button></div><div class="bar"><i style="width:${(Q.n / Q.items.length * 100).toFixed(1)}%"></i></div>
   <section class="card" style="margin-top:14px"><div class="q-prompt">${prompt}</div>
   <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${big ? "big" : ""} ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${label(o)}</button>`).join("")}</div>
   ${ansd ? `<div class="explain"><div><span class="hz" style="font-size:26px">${hzHTML(a[0], a[1])}</span> <b>${pyHTML(a[1])}</b><div>${esc(a[2])}</div></div><button class="btn primary" data-act="qnext">Câu tiếp →</button></div>` : ""}</section>
@@ -258,11 +259,12 @@ function viewQuiz() {
 }
 
 /* ---------- Màn: Tập viết ---------- */
+const wPos = w => `Từ ${V.wi + 1} / ${V.wl.length}${V.wDone[w[0]] ? " · ✓ đã viết" : ""}`;
 function viewWrite() {
   if (!V.wl) { V.wl = V.src === "weak" ? weakList() : lvl(V.lv); V.wTitle = V.src === "weak" ? "Từ hay sai" : "HSK" + V.lv; V.wDay = null; V.wi = 0; }
   const w = V.wl[V.wi];
   if (!w) return lvBar() + `<section class="card center">Danh sách trống.</section>`;
-  return lvBar() + `<div class="deck-h"><span>${esc(V.wTitle)}</span><span>Từ ${V.wi + 1} / ${V.wl.length}${V.wDone[w[0]] ? " · ✓ đã viết" : ""}</span></div>
+  return lvBar() + `<div class="deck-h"><span>${esc(V.wTitle)}</span><span id="wpos">${wPos(w)}</span></div>
   <section class="card"><div class="w-head"><div class="py">${pyHTML(w[1])}</div><div class="vn" style="font-size:17px">${esc(w[2])}</div></div>
   <div class="writer" id="hw"></div><p id="hwmsg" class="mu center" style="min-height:1.5em;margin:0"></p>
   <div class="row c" style="margin-top:10px"><button class="btn ghost" data-act="anim">▶ Xem thứ tự nét</button><button class="btn primary" data-act="hwquiz">${ICON.pen2} Tự viết</button>${sayBtn(w[0])}<button class="btn ghost" data-act="outline">Ẩn/hiện chữ mờ</button></div></section>
@@ -292,12 +294,13 @@ function quizAll(k) {
     if (k + 1 < writer.length) return quizAll(k + 1);
     $("#hwmsg").textContent = s.totalMistakes ? `Xong! Sai ${s.totalMistakes} nét ở chữ cuối.` : "Hoàn hảo! Không sai nét nào.";
     if (!V.wDone[w[0]]) { V.wDone[w[0]] = 1; logAct("w"); save(); }
+    if ($("#wpos") && V.wl[V.wi] === w) $("#wpos").textContent = wPos(w);
     if (V.wDay && V.wl.filter(x => V.wDone[x[0]]).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
   } });
 }
 
 /* ---------- Màn: Từ vựng ---------- */
-const norm = s => s.normalize("NFD").replace(/[̀-ͯ\s]/g, "").replace(/đ/g, "d").toLowerCase();
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ\s]/g, "").toLowerCase().replace(/đ/g, "d");
 const wordRow = w => `<div class="wr"><span class="hz">${hzHTML(w[0], w[1])}</span><div class="m"><div class="p">${pyHTML(w[1])}${S.known[w[0]] ? '<span class="badge k">đã thuộc</span>' : ""}${S.weak[w[0]] ? '<span class="badge w">hay sai</span>' : ""}</div><div>${esc(w[2])}</div><div class="e">${esc(w[3] || "")}</div></div>${sayBtn(w[0])}</div>`;
 function wordsList() {
   const k = norm(V.q);
@@ -413,6 +416,7 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const q = s => $("#m").querySelector(s), k = e.key.toLowerCase();
+  if ((k === " " || k === "enter") && e.target.closest("button, a, summary")) return;
   if (tab === "flashcard" && V.deck && V.deck[V.i]) {
     if (k === " " || k === "enter") { e.preventDefault(); ACT.flip(null, q(".flip")); }
     else if (k === "1") ACT.mark("0"); else if (k === "2") ACT.mark("1"); else if (k === "s") say(V.deck[V.i][0]);
