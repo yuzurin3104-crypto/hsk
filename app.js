@@ -428,19 +428,41 @@ function viewGrammar() {
     `<p class="mu" style="font-size:14px">Tóm tắt mẫu câu hay gặp ở mỗi cấp. Giải thích đầy đủ xem Chinese Grammar Wiki trong mục Nguồn.</p>`;
 }
 const SRC = [
-  ["https://www.chinesetest.cn", "Trang thi HSK chính thức (CTI)", "Đăng ký thi, đề cương, đề mẫu có audio. HSK 3.0 cấp 1–6 thi chính thức từ 13/12/2026."],
-  ["https://resources.allsetlearning.com/chinese/grammar/", "Chinese Grammar Wiki (AllSet Learning)", "Tài liệu ngữ pháp miễn phí, chia theo cấp (tiếng Anh)."],
-  ["https://resources.allsetlearning.com/chinese/pronunciation/", "Chinese Pronunciation Wiki", "Pinyin và thanh điệu."],
-  ["https://www.mdbg.net/chinese/dictionary", "Từ điển MDBG", "Tra từ, tách bộ thủ."],
-  ["https://www.pleco.com", "Pleco", "Ứng dụng từ điển miễn phí trên điện thoại."],
-  ["https://github.com/drkameleon/complete-hsk-vocabulary", "complete-hsk-vocabulary", "Danh sách từ HSK 2.0 và 3.0 dùng trên trang này (MIT)."],
-  ["https://github.com/ph0ngp/CVDICT", "CVDICT – từ điển Trung–Việt", "Nguồn nghĩa tiếng Việt, đã rút gọn và sửa tay một phần (CC BY-SA 4.0)."],
-  ["https://github.com/OpenCidian/opencidian-data", "OpenCidian – âm Hán Việt", "Nguồn âm Hán Việt (phần lớn theo từ điển Thiều Chửu), đã chọn âm chính và sửa tay (CC BY-SA 4.0)."],
-  ["https://github.com/chanind/hanzi-writer", "Hanzi Writer + hanzi-writer-data", "Hoạt ảnh và chấm điểm thứ tự nét (MIT; dữ liệu nét theo Arphic Public License)."]
+  ["Kỳ thi HSK", [
+    ["https://www.chinesetest.cn", "Trang thi HSK chính thức (CTI)", "Đăng ký thi, đề cương, đề mẫu có audio. Lịch thi và lệ phí lấy ở đây là chuẩn nhất."],
+    ["https://studycli.org/vi/hsk/the-new-hsk/", "StudyCLI – HSK mới (tiếng Việt)", "Giải thích HSK 3.0 khác bản cũ ra sao."]
+  ]],
+  ["Tra từ", [
+    ["https://hanzii.net", "Hanzii", "Từ điển Trung–Việt, có ví dụ và ứng dụng điện thoại."],
+    ["https://hvdic.thivien.net", "Từ điển Hán Nôm (Thi Viện)", "Tra âm Hán Việt. Dùng để kiểm lại khi thấy âm trên trang này lạ."],
+    ["https://www.pleco.com", "Pleco", "Ứng dụng từ điển trên điện thoại (tiếng Anh), bản cơ bản miễn phí."],
+    ["https://www.mdbg.net/chinese/dictionary", "Từ điển MDBG", "Tra từ, tách bộ thủ (tiếng Anh)."]
+  ]],
+  ["Ngữ pháp & phát âm", [
+    ["https://resources.allsetlearning.com/chinese/grammar/", "Chinese Grammar Wiki (AllSet Learning)", "Ngữ pháp miễn phí, chia theo cấp (tiếng Anh)."],
+    ["https://resources.allsetlearning.com/chinese/pronunciation/", "Chinese Pronunciation Wiki", "Pinyin và thanh điệu (tiếng Anh)."]
+  ]],
+  ["Luyện đọc & nghe", [
+    ["https://hskreading.com", "HSK Reading", "Bài đọc ngắn chia theo cấp HSK."],
+    ["https://mandarinbean.com", "Mandarin Bean", "Bài đọc theo cấp HSK, có audio."],
+    ["https://duchinese.net", "Du Chinese", "Ứng dụng đọc truyện phân cấp, một phần phải trả phí."],
+    ["https://www.thechairmansbao.com", "The Chairman's Bao", "Tin tức viết lại theo cấp độ, có thể phải trả phí."],
+    ["https://www.hackingchinese.com", "Hacking Chinese", "Bài viết về cách học và danh sách tài nguyên (tiếng Anh)."]
+  ]],
+  ["Ôn từ", [
+    ["https://apps.ankiweb.net", "Anki", "Thẻ từ ôn ngắt quãng, tự tạo bộ thẻ riêng."]
+  ]],
+  ["Dữ liệu dùng trên trang này", [
+    ["https://github.com/drkameleon/complete-hsk-vocabulary", "complete-hsk-vocabulary", "Danh sách từ HSK 2.0 và 3.0 (MIT)."],
+    ["https://github.com/ph0ngp/CVDICT", "CVDICT – từ điển Trung–Việt", "Nguồn nghĩa tiếng Việt, đã rút gọn và sửa tay một phần (CC BY-SA 4.0)."],
+    ["https://github.com/OpenCidian/opencidian-data", "OpenCidian – âm Hán Việt", "Phần lớn theo từ điển Thiều Chửu, đã chọn âm chính và sửa tay (CC BY-SA 4.0)."],
+    ["https://github.com/chanind/hanzi-writer", "Hanzi Writer + hanzi-writer-data", "Hoạt ảnh và chấm điểm thứ tự nét (MIT; dữ liệu nét theo Arphic Public License)."]
+  ]]
 ];
 function viewSources() {
-  return SRC.map(r => `<a class="card src" href="${r[0]}" target="_blank" rel="noopener"><b>${r[1]} ↗</b><div class="mu">${r[2]}</div></a>`).join("") +
-    `<section class="card"><h3>Về dữ liệu</h3><p class="mu" style="margin:8px 0 0">Nghĩa tiếng Việt được ghép tự động từ từ điển rồi sửa tay khoảng 250 từ hay gặp. Mỗi từ có thêm nghĩa tiếng Anh để đối chiếu; khi hai nghĩa vênh nhau, tin nghĩa tiếng Anh. Phát âm dùng giọng tiếng Trung có sẵn trên máy bạn.</p></section>`;
+  const exam = `<section class="card"><h3>Lịch thi HSK 2027</h3><p style="margin:8px 0 0">Đợt đầu: <b>9/1/2027</b>. Hạn đăng ký thi trên giấy <b>13/12/2026</b>, thi trên máy <b>30/12/2026</b>.</p><p class="mu" style="margin:6px 0 0;font-size:14px">Ghi ngày 13/12/2026 theo <a href="https://www.thatsmandarin.com/hsk/hsk-exam-dates-fees-2027/" target="_blank" rel="noopener">các trang bên thứ ba</a>, chưa đối chiếu được với CTI. Kiểm tra lại trên chinesetest.cn trước khi đăng ký.</p></section>`;
+  return exam + SRC.map(g => `<h3 class="src-h">${g[0]}</h3>` + g[1].map(r => `<a class="card src" href="${r[0]}" target="_blank" rel="noopener"><b>${r[1]} ↗</b><div class="mu">${r[2]}</div></a>`).join("")).join("") +
+    `<section class="card"><h3>Về dữ liệu</h3><p class="mu" style="margin:8px 0 0">Nghĩa tiếng Việt được ghép tự động từ từ điển rồi sửa tay một phần. Mỗi từ có thêm nghĩa tiếng Anh để đối chiếu; khi hai nghĩa vênh nhau, tin nghĩa tiếng Anh. Câu mẫu do trang tự soạn. Phát âm dùng giọng tiếng Trung có sẵn trên máy bạn.</p></section>`;
 }
 
 /* ---------- Điều hướng & vẽ ---------- */

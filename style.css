@@ -270,3 +270,4 @@ body::after{z-index:40;opacity:.09;background-image:url("data:image/svg+xml,%3Cs
 @media (max-width:959px){.scene .orb{transform:translateX(-80px)}.scene .pagoda{transform:translateX(-140px)}.scene .lamp{animation:none;transform:translateX(-165px)}}
 .line,.tiles{gap:0}.tile{margin:4px}
 .parts{display:flex;justify-content:center;flex-wrap:wrap;margin-top:10px}.parts div{display:grid;min-width:84px;margin:4px;padding:10px 12px;border-radius:14px;background:var(--bg2)}.parts b{font-size:22px}.parts small{color:var(--mu)}
+.src-h{margin:20px 0 10px}
