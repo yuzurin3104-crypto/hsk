@@ -9,3 +9,4 @@ Nguồn dữ liệu:
 - Nghĩa tiếng Việt: [CVDICT](https://github.com/ph0ngp/CVDICT) (CC BY-SA 4.0). `words.json` dùng chung giấy phép này.
 - Âm Hán Việt: [OpenCidian](https://github.com/OpenCidian/opencidian-data) (CC BY-SA 4.0), đã chọn âm chính và sửa tay. `hanviet.json` dùng chung giấy phép này.
 - Thứ tự nét: [hanzi-writer](https://github.com/chanind/hanzi-writer) (MIT), dữ liệu `strokes*.json` từ hanzi-writer-data (Arphic Public License)
+- Bộ thủ: rút từ `dictionary.txt` của [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) ([LGPL v3 trở lên](https://www.gnu.org/licenses/lgpl-3.0.html)). `radicals.json` dùng chung giấy phép này; tên tiếng Việt do trang soạn.

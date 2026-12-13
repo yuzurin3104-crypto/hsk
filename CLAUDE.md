@@ -13,6 +13,7 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `sentences.json`: câu mẫu cho kiểu "Điền từ", "Xếp câu" và "Nghe câu": `{ "1": [[câu đã tách từ bằng dấu cách, nghĩa Việt, vị trí từ bị ẩn, [3 đáp án nhiễu], [trật tự khác được chấp nhận]], ...] }`. Đáp án nhiễu không được làm câu vẫn đúng.
 - `reading.json`: bài đọc và hội thoại: `{ "1": [{ t: tên bài, k: "Hội thoại"|"Bài đọc", s: [[người nói, câu đã tách từ, nghĩa Việt]], q: [[câu hỏi, [đúng, sai, sai]]] }] }`.
 - `grammar.json` phần tử thứ 4 của mỗi điểm: `{ g: giải thích, v: [[ví dụ, nghĩa]], l: lỗi hay sai, b: [[câu có ___, nghĩa, [đúng, sai, sai]]] }`.
+- `radicals.json`: bộ thủ từng chữ `{ n: { bộ: [tên Hán Việt, nghĩa] }, c: { chữ: bộ } }`, lấy từ Make Me a Hanzi (LGPL).
 - `hanviet.json`: âm Hán Việt. Khóa là một chữ (`"行": "hành"`), chữ kèm pinyin cho âm khác (`"行 háng": "hàng"`), hoặc cả từ khi ghép chữ ra sai (`"面包": "miến bao"`). Sửa thẳng vào file.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**

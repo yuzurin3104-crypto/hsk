@@ -141,9 +141,9 @@ details.set summary::-webkit-details-marker{display:none}
 /* ===== Thẻ từ ===== */
 .deck-h{display:flex;justify-content:space-between;font-size:14px;color:var(--mu);margin-bottom:8px}
 .flip{perspective:1400px;margin:14px 0;cursor:pointer;outline:none}
-.fi{position:relative;height:300px;transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
+.fi{display:grid;min-height:300px;transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
 .flip.on .fi{transform:rotateY(180deg)}
-.face{position:absolute;top:0;right:0;bottom:0;left:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:24px;background:var(--card);border:1px solid var(--ln);box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.face{position:relative;grid-area:1/1;min-width:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:24px;background:var(--card);border:1px solid var(--ln);box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
 .face.back{transform:rotateY(180deg)}
 .flip:focus-visible .face{border-color:var(--ac)}
 .xl{font-size:96px;line-height:1.15}.lg{font-size:64px;line-height:1.15}
@@ -295,3 +295,4 @@ button.les{display:flex;flex-direction:column;align-items:flex-start;gap:4px;wid
 .chips-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.chips-row .pill{cursor:pointer;font:inherit;font-size:14px}.chips-row .pill.on{background:var(--acs);color:var(--ac);border-color:var(--ac)}
 .pl .hz.pl-s{font-size:30px;line-height:1.6;margin:14px 0}.pl .row{margin-top:16px}
 #fl .wr{margin-top:8px}
+.rads{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--mu);margin:6px 0}.rad .hz{font-size:19px;color:var(--tx)}
