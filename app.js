@@ -275,8 +275,8 @@ function viewCard() {
 }
 
 /* ---------- Màn: Kiểm tra ---------- */
-const QM = { hv: ["Chữ → nghĩa", "Nhìn chữ Hán, chọn nghĩa"], vh: ["Nghĩa → chữ", "Đọc nghĩa, chọn chữ Hán"], listen: ["Nghe", "Nghe đọc, chọn chữ đúng"], py: ["Thanh điệu", "Chọn pinyin có dấu đúng"], type: ["Gõ từ", "Đọc nghĩa, gõ chữ Hán hoặc pinyin"], fill: ["Điền từ", "Chọn từ còn thiếu trong câu"], order: ["Xếp câu", "Chạm các từ theo đúng thứ tự"] };
-const isSentence = m => m === "fill" || m === "order";
+const QM = { hv: ["Chữ → nghĩa", "Nhìn chữ Hán, chọn nghĩa"], vh: ["Nghĩa → chữ", "Đọc nghĩa, chọn chữ Hán"], listen: ["Nghe", "Nghe đọc, chọn chữ đúng"], py: ["Thanh điệu", "Chọn pinyin có dấu đúng"], type: ["Gõ từ", "Đọc nghĩa, gõ chữ Hán hoặc pinyin"], fill: ["Điền từ", "Chọn từ còn thiếu trong câu"], order: ["Xếp câu", "Chạm các từ theo đúng thứ tự"], hear: ["Nghe câu", "Nghe cả câu, chọn nghĩa đúng"] };
+const isSentence = m => m === "fill" || m === "order" || m === "hear";
 const isPunct = t => /^[，。？！]$/.test(t);
 const sentText = x => x[0].replace(/ /g, "");
 function startQuiz(list, title, dayIso, dayIdx) {
@@ -292,6 +292,7 @@ function startSentences(lv) {
 function makeOpts() {
   const Q = V.quiz, a = Q.items[Q.n]; if (!a) return; Q.pick = null; Q.played = 0; Q.opts = null; Q.right = false;
   if (Q.mode === "type") return;
+  if (Q.mode === "hear") { Q.ans = a[1]; Q.opts = shuf([a[1]].concat(shuf(ST[Q.lv].filter(x => x[1] !== a[1])).slice(0, 3).map(x => x[1]))); return; }
   if (Q.mode === "fill") { Q.ans = a[0].split(" ")[a[2]]; Q.opts = shuf([Q.ans].concat(a[3])); return; }
   if (Q.mode === "order") {
     const tok = a[0].split(" "), idx = tok.map((t, k) => k).filter(k => !isPunct(tok[k]));
@@ -326,7 +327,7 @@ function viewQuiz() {
   const label = o => mode === "py" ? esc(o) : mode === "hv" ? esc(o[2]) : `<span class="hz">${esc(o[0])}</span>`;
   return `<div class="deck-h"><span>${esc(Q.t)} · ${QM[mode][0]}</span><span>Câu ${Q.n + 1}/${Q.items.length} · đúng ${Q.ok}</span><button class="pill" data-act="qnew">✕ Thoát</button></div><div class="bar"><i style="width:${(Q.n / Q.items.length * 100).toFixed(1)}%"></i></div>
   <section class="card" style="margin-top:14px">${body ? `<div class="q-prompt">${prompt}</div>
-  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${big ? "big" : ""} ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${label(o)}</button>`).join("")}</div>` : mode === "type" ? typeBody(Q, a, ansd) : mode === "fill" ? fillBody(Q, a, ansd) : orderBody(Q, a, ansd)}
+  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${big ? "big" : ""} ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${label(o)}</button>`).join("")}</div>` : mode === "type" ? typeBody(Q, a, ansd) : mode === "fill" ? fillBody(Q, a, ansd) : mode === "hear" ? hearBody(Q, a, ansd) : orderBody(Q, a, ansd)}
   ${ansd ? explain(Q, a) : ""}</section>
   <p class="keys d-only">${mode === "type" || mode === "order" ? "" : "<kbd>1</kbd>–<kbd>4</kbd> chọn đáp án · "}<kbd>Enter</kbd> câu tiếp</p>`;
 }
@@ -337,6 +338,8 @@ const typeBody = (Q, a, ansd) => `<div class="q-prompt"><div class="vn">${esc(a[
   ${ansd ? "" : '<div class="row c" style="margin-top:10px"><button class="btn primary" data-act="typed">Trả lời</button><button class="btn ghost" data-act="giveup">Chưa biết</button></div>'}`;
 const fillBody = (Q, a, ansd) => `<div class="q-prompt"><div class="hz sent">${a[0].split(" ").map((t, k) => k === a[2] ? `<span class="gap">${ansd ? esc(t) : "＿＿"}</span>` : esc(t)).join("")}</div><div class="en">${esc(a[1])}</div></div>
   <div class="opts">${Q.opts.map((o, j) => `<button class="opt big ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span><span class="hz">${esc(o)}</span></button>`).join("")}</div>`;
+const hearBody = (Q, a, ansd) => `<div class="q-prompt">${sayBtn(sentText(a), "Nghe lại")}</div>
+  <div class="opts">${Q.opts.map((o, j) => `<button class="opt ${!ansd ? "" : o === Q.ans ? "g" : j === Q.pick ? "b" : ""}" data-act="pick" data-v="${j}"${ansd ? " disabled" : ""}><span class="k">${j + 1}</span>${esc(o)}</button>`).join("")}</div>`;
 function orderBody(Q, a, ansd) {
   const tok = a[0].split(" "), tile = (k, act) => `<button class="tile hz" data-act="${act}" data-v="${k}"${ansd ? " disabled" : ""}>${esc(tok[k])}</button>`;
   return `<div class="q-prompt"><div class="vn">${esc(a[1])}</div></div><div class="line">${Q.line.map(k => tile(k, "untile")).join("")}</div>
@@ -452,7 +455,8 @@ function render() {
   if (tab === "words") { const s = $("#s"); s.oninput = e => { V.q = e.target.value; $("#l").innerHTML = wordsList(); }; }
   const inp = tab === "quiz" && V.quiz && $("#ans");
   if (inp && !inp.disabled) { inp.focus(); inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); ACT.typed(); } }; }
-  if (tab === "quiz" && V.quiz && V.quiz.mode === "listen" && V.quiz.items[V.quiz.n] && V.quiz.pick === null && !V.quiz.played) { V.quiz.played = 1; say(V.quiz.items[V.quiz.n][0]); }
+  const Q = tab === "quiz" && V.quiz;
+  if (Q && (Q.mode === "listen" || Q.mode === "hear") && Q.items[Q.n] && Q.pick === null && !Q.played) { Q.played = 1; say(Q.mode === "hear" ? sentText(Q.items[Q.n]) : Q.items[Q.n][0]); }
 }
 window.addEventListener("hashchange", () => { fromHash(); render(); window.scrollTo(0, 0); });
 
