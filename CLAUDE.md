@@ -20,7 +20,7 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**
 
 ## Quy tắc
-- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`. `exams` là lịch sử đề thi thử (cấu trúc đề nằm ở `EXAM` trong app.js). `assess` là lịch sử đánh giá năng lực: `[{ d, lv, std, s: [[đúng, tổng] theo thứ tự SKILLS trong app.js] }]`.
+- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. Bài thi/luyện đang làm dở cất ở khóa riêng `hsk14_ex`. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`. `exams` là lịch sử đề thi thử (cấu trúc đề nằm ở `EXAM` trong app.js). `assess` là lịch sử đánh giá năng lực: `[{ d, lv, std, s: [[đúng, tổng] theo thứ tự SKILLS trong app.js] }]`.
 - Giữ code chạy được trên Safari iOS cũ, từ khoảng iOS 13: không dùng `?.`, `??` hay cú pháp quá mới.
 - Thư viện ngoài chỉ có hanzi-writer từ jsdelivr và font Google. Ngoài hai thứ đó (và trình nhúng video YouTube trong tab Đọc, người dùng yêu cầu) không thêm phụ thuộc, không thêm bước build.
 - Trước khi kết thúc, kiểm tra trang ở khổ điện thoại (khoảng 390px) và máy tính (khoảng 1280px).

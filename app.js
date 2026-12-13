@@ -252,6 +252,8 @@ function viewPlan() {
     <p class="mu" style="margin:8px 0 0">${words.length} từ · khoảng ${perDay} từ mỗi ngày học${perDay > 60 ? ` · <span class="warn">khá nặng, nên lùi ngày kết thúc</span>` : ""}</p>
     <label class="chk"><input type="checkbox" id="tc"${S.tc ? " checked" : ""}> Tô màu chữ theo thanh điệu <span class="t1">1</span> <span class="t2">2</span> <span class="t3">3</span> <span class="t4">4</span> <span class="t5">nhẹ</span></label>
     <label>Tốc độ đọc: <span id="rv">${S.rate}</span><input type="range" id="rate" min="0.5" max="1.1" step="0.1" value="${S.rate}"></label>
+    <h4>Nhắc học mỗi ngày</h4><p class="mu" style="margin:4px 0 8px">Tải một lịch nhắc rồi mở bằng ứng dụng Lịch trên điện thoại hoặc máy tính. Nhắc đến ngày kết thúc lộ trình.</p>
+    <div class="row"><input type="time" id="rmt" value="20:00" aria-label="Giờ nhắc"><button class="btn ghost" data-act="remind">Tải lịch nhắc</button></div>
     <h4>Sao lưu tiến độ</h4><p class="mu" style="margin:4px 0 8px">Tiến độ chỉ lưu trên trình duyệt này. Muốn chuyển máy: chép mã rồi dán vào máy kia.</p>
     <div class="row"><button class="btn ghost" data-act="backup">Chép mã sao lưu</button></div>
     <textarea id="rs" rows="2" placeholder="Dán mã sao lưu vào đây"></textarea>
@@ -469,8 +471,11 @@ function buildExam(std, lv) {
     return { name: PART[s], min: p[0], qs };
   });
 }
-const answered = q => q.k === "order" ? q.line.length === q.tiles.length : q.k === "type" ? !!q.text.trim() : q.pick !== undefined;
+// Luyện nói: đọc to 10 câu ví dụ, máy so chữ nghe được (không chấm thanh điệu).
+const speakSet = lv => ({ name: "Nói", min: 0, qs: shuf(lvl(lv).map(w => EX[w[0]]).filter(Boolean)).slice(0, 10).map(x => ({ k: "speak", zh: x[0], ans: x[1] })) });
+const answered = q => q.k === "speak" ? q.rate !== undefined : q.k === "order" ? q.line.length === q.tiles.length : q.k === "type" ? !!q.text.trim() : q.pick !== undefined;
 function correct(q) {
+  if (q.k === "speak") return q.rate >= .6;
   if (q.k === "type") return everything().some(w => w[0] === q.text.trim() && w[1] === q.w[1] && w[2] === q.w[2]);
   if (q.k === "order") { const tok = q.x[0].split(" "), plain = t => t.split(" ").filter(z => !isPunct(z)).join(""); return [q.x[0]].concat(q.x[4] || []).map(plain).indexOf(q.line.map(k => tok[k]).join("")) >= 0; }
   return q.pick !== undefined && q.opts[q.pick] === q.ans;
@@ -480,9 +485,8 @@ function examScore(secs) {
   const s = secs.map(p => Math.round(p.qs.filter(correct).length / p.qs.length * 100)), total = s.reduce((a, b) => a + b, 0);
   return { s, total, max: s.length * 100, pass: total >= s.length * 60 };
 }
-// shortcut: bài đang làm chỉ nằm trong bộ nhớ, tải lại trang là mất; lưu vào localStorage nếu người học hay bị mất bài.
 function startExam(practice, part) {
-  const std = S.std, lv = V.lv, secs = buildExam(std, lv).filter((p, k) => !(part >= 0) || k === part);
+  const std = S.std, lv = V.lv, secs = part === 3 ? [speakSet(lv)] : buildExam(std, lv).filter((p, k) => !(part >= 0) || k === part);
   V.quiz = null; V.look = ""; V.ex = { std, lv, secs, practice: !!practice, part, s: 0, i: 0, end: Date.now() + secs[0].min * 60000, arm: 0 };
   render(); window.scrollTo(0, 0);
 }
@@ -514,7 +518,7 @@ function examCard() {
   ${zhVoice ? "" : '<p class="warn">Máy này chưa thấy giọng đọc tiếng Trung, phần Nghe có thể không ra tiếng.</p>'}
   <button class="btn primary" style="width:100%" data-act="xstart">Vào phòng thi</button>
   <p style="margin:14px 0 6px"><b>Luyện đề</b> <span class="mu">không bấm giờ, chấm từng câu, tra từ và gợi ý</span></p>
-  <div class="row">${EXAM[S.std][V.lv - 1].map((p, k) => `<button class="btn ghost" data-act="xpract" data-v="${k}">${PART[k]}</button>`).join("")}<button class="btn ghost" data-act="xpract" data-v="-1">Cả đề</button></div>
+  <div class="row">${EXAM[S.std][V.lv - 1].map((p, k) => `<button class="btn ghost" data-act="xpract" data-v="${k}">${PART[k]}</button>`).join("")}<button class="btn ghost" data-act="xpract" data-v="-1">Cả đề</button><button class="btn ghost" data-act="xpract" data-v="3">🎤 Nói</button></div>
   ${hist.map(h => `<p class="mu" style="margin:8px 0 0">${esc(h.d.slice(8) + "/" + h.d.slice(5, 7))}: <b>${+h.total}/${+h.max}</b> ${h.pass ? "✓ Đạt" : "✗ Chưa đạt"}</p>`).join("")}</section>`;
 }
 /* ---------- Luyện đề: tra từ, gợi ý, chấm ngay ---------- */
@@ -549,6 +553,7 @@ function check(q) {
 }
 // phần giúp đỡ dưới mỗi câu khi luyện
 function helpHTML(q) {
+  if (q.k === "speak") return lookBox() + '<p class="mu" style="font-size:13px">Bấm vào chữ Hán có gạch chân để tra nghĩa.</p>';
   const ok = q.checked && correct(q), zh = q.k === "mean" ? q.zh : q.k === "type" ? "" : q.k === "passage" ? "" : sentText(q.x);
   const vi = q.k === "mean" ? q.ans : q.k === "passage" ? "" : q.k === "type" ? "" : q.x[1];
   const chips = q.k === "fill" ? q.opts : q.k === "order" && !q.checked ? q.tiles.map(k => q.x[0].split(" ")[k]) : [];
@@ -563,6 +568,7 @@ function helpHTML(q) {
 const passageHTML = l => `<div class="ex-pass">${l.s.map(s => `<p>${l.k === "Hội thoại" ? "<b>" + esc(s[0]) + "</b> " : ""}<span class="hz">${esc(s[1].replace(/ /g, ""))}</span></p>`).join("")}</div>`;
 const audioText = q => q.k === "mean" ? q.zh : q.l.s.map(s => s[1].replace(/ /g, "")).join("");
 function examBody(q) {
+  if (q.k === "speak") return `<p class="mu">Nghe mẫu, rồi bấm micro và đọc to câu này.</p><div class="q-prompt"><div class="hz sent">${toks(q.zh)}</div><div class="mu">${esc(q.ans)}</div><div class="ln-b" style="justify-content:center">${sayBtn(q.zh, "Nghe mẫu")}${micBtn(q.zh)}</div>${SR ? "" : `<button class="btn ghost" data-act="xread">${q.rate === undefined ? "Tôi đã đọc được" : "✓ Đã đọc"}</button>`}</div>${micNote()}`;
   const P = V.ex.practice, off = j => q.checked || (q.hide && q.hide.indexOf(j) >= 0);
   const opts = hz => `<div class="opts">${q.opts.map((o, j) => `<button class="opt ${q.checked ? (o === q.ans ? "g" : j === q.pick ? "b" : "") : q.pick === j ? "sel" : ""}${hz ? " big" : ""}" data-act="xpick" data-v="${j}" aria-pressed="${q.pick === j}"${off(j) ? " disabled" : ""}><span class="k">${j + 1}</span><span${hz ? ' class="hz"' : ""}>${esc(o)}</span></button>`).join("")}</div>`;
   const play = () => `<div class="q-prompt"><button class="btn primary" data-act="xplay"${!P && (q.plays || 0) >= 2 ? " disabled" : ""}>${ICON.sound} ${P ? "Nghe" : "Nghe (còn " + (2 - (q.plays || 0)) + " lần)"}</button>${P && !q.checked && !q.shown ? ' <button class="btn ghost" data-act="xshow">Xem chữ</button>' : ""}</div>`;
@@ -576,13 +582,14 @@ function examBody(q) {
   return `<p class="mu">Xếp thành câu đúng.</p><div class="q-prompt"><div class="vn">${esc(q.x[1])}</div></div><div class="line">${q.line.map(k => tile(k, "xuntile")).join("")}</div><div class="tiles">${q.tiles.filter(k => q.line.indexOf(k) < 0).map(k => tile(k, "xtile")).join("")}</div>`;
 }
 function examAnswer(q) {
+  if (q.k === "speak") return [q.rate === undefined ? "" : "khớp " + Math.round(q.rate * 100) + "%", q.zh, q.ans];
   if (q.k === "type") return [q.text.trim(), q.w[0], q.w[1] + " · " + q.w[2]];
   if (q.k === "order") return [q.line.map(k => q.x[0].split(" ")[k]).join(""), sentText(q.x), q.x[1]];
   return [q.pick === undefined ? "" : q.opts[q.pick], q.ans, q.k === "mean" ? q.zh : q.k === "fill" ? sentText(q.x) + " · " + q.x[1] : q.ask];
 }
 // nghĩa từng từ trong câu, để xem lại sau khi nộp
 function gloss(q) {
-  const zh = q.k === "mean" ? q.zh : q.k === "fill" || q.k === "order" ? sentText(q.x) : q.k === "type" ? q.w[0] : "", seen = {};
+  const zh = q.k === "mean" || q.k === "speak" ? q.zh : q.k === "fill" || q.k === "order" ? sentText(q.x) : q.k === "type" ? q.w[0] : "", seen = {};
   const list = cut(zh).map(byH).filter(w => w && !seen[w[0]] && (seen[w[0]] = 1));
   return list.length ? `<details><summary>Nghĩa từng từ</summary>${list.map(w => `<div><span class="hz">${esc(w[0])}</span> ${pyHTML(w[1])} · ${esc(w[2])}</div>`).join("")}</details>` : "";
 }
@@ -592,18 +599,22 @@ function examResult() {
   return `${r.pass ? petals() : ""}<section class="card center">${ring(r.total / r.max, r.total + "", "trên " + r.max)}<h2 style="margin-top:8px">${E.practice ? "Luyện xong!" : r.pass ? "Đạt! 🎉" : "Chưa đạt, cố thêm nhé"}</h2><p class="mu">${E.practice ? "Điểm luyện, không tính vào lịch sử thi thử." : "Cần " + r.max * .6 + " điểm để đạt."}</p>
   <div class="parts">${E.secs.map((p, k) => `<div><b>${r.s[k]}/100</b><small>${p.name} · đúng ${p.qs.filter(correct).length}/${p.qs.length}</small></div>`).join("")}</div>
   <div class="row c"><button class="btn primary" data-act="${E.practice ? "xmore" : "xstart"}">Làm đề khác</button><button class="btn ghost" data-act="xclose">Đóng</button></div></section>
-  ${wrong.length ? `<section class="card"><h3>Xem lại ${wrong.length} câu sai</h3>${wrong.map(w => { const a = examAnswer(w[2]); return `<div class="ex-wrong"><small class="mu">${w[0]} câu ${w[1] + 1}</small><div>${esc(a[2])}</div><div>Bạn: <span class="no">${esc(a[0] || "bỏ trống")}</span></div><div>Đúng: <span class="ok">${esc(a[1])}</span></div>${w[2].k === "passage" ? `<details><summary>Xem đoạn văn</summary>${passageHTML(w[2].l)}</details>` : ""}${w[2].k === "mean" ? sayBtn(w[2].zh) : ""}${gloss(w[2])}</div>`; }).join("")}</section>` : ""}`;
+  ${wrong.length ? `<section class="card"><h3>Xem lại ${wrong.length} câu sai</h3>${wrong.map(w => { const a = examAnswer(w[2]); return `<div class="ex-wrong"><small class="mu">${w[0]} câu ${w[1] + 1}</small><div>${esc(a[2])}</div><div>Bạn: <span class="no">${esc(a[0] || "bỏ trống")}</span></div><div>Đúng: <span class="ok">${esc(a[1])}</span></div>${w[2].k === "passage" ? `<details><summary>Xem đoạn văn</summary>${passageHTML(w[2].l)}</details>` : ""}${w[2].zh ? sayBtn(w[2].zh) : ""}${gloss(w[2])}</div>`; }).join("")}</section>` : ""}`;
 }
 function examView() {
   const E = V.ex; if (E.done) return examResult();
   const p = E.secs[E.s], q = p.qs[E.i], last = E.i === p.qs.length - 1, miss = p.qs.filter(x => !answered(x)).length;
-  return `<div class="deck-h"><span>HSK${E.lv} · ${p.name} (${E.s + 1}/${E.secs.length})</span>${E.practice ? `<b>Luyện · đúng ${p.qs.filter(x => x.checked && correct(x)).length}/${p.qs.filter(x => x.checked).length}</b>` : `<b class="ex-clock">⏱ <span id="clock">${clock()}</span></b>`}<button class="pill" data-act="xquit">${E.arm === "q" ? "Bấm lần nữa để bỏ bài" : "✕ Bỏ bài"}</button></div>
+  return `<div class="deck-h"><span>HSK${E.lv} · ${p.name} (${E.s + 1}/${E.secs.length})</span>${E.practice ? `<b>Luyện · đúng ${p.qs.filter(x => (x.checked || x.k === "speak") && answered(x) && correct(x)).length}/${p.qs.filter(x => x.checked || x.rate !== undefined).length}</b>` : `<b class="ex-clock">⏱ <span id="clock">${clock()}</span></b>`}<button class="pill" data-act="xquit">${E.arm === "q" ? "Bấm lần nữa để bỏ bài" : "✕ Bỏ bài"}</button></div>
   <section class="card"><small class="mu">Câu ${E.i + 1}/${p.qs.length}</small>${examBody(q)}${E.practice ? helpHTML(q) : ""}</section>
   <div class="row c ex-nav"><button class="btn ghost" data-act="xgo" data-v="${E.i - 1}"${E.i ? "" : " disabled"}>← Câu trước</button>${last ? "" : `<button class="btn primary" data-act="xgo" data-v="${E.i + 1}">Câu sau →</button>`}</div>
   <div class="ex-dots">${p.qs.map((x, i) => `<button class="${answered(x) ? "done" : ""}${i === E.i ? " now" : ""}" data-act="xgo" data-v="${i}" aria-label="Câu ${i + 1}${answered(x) ? ", đã trả lời" : ""}">${i + 1}</button>`).join("")}</div>
   <button class="btn ${last ? "primary" : "ghost"}" style="width:100%" data-act="xsubmit">${E.arm === "s" ? "Còn " + miss + " câu trống. Bấm lần nữa để nộp" : E.practice ? (E.s + 1 < E.secs.length ? "Sang phần " + E.secs[E.s + 1].name : "Kết thúc luyện") : E.s + 1 < E.secs.length ? "Nộp phần " + p.name + ", sang phần " + E.secs[E.s + 1].name : "Nộp bài"}</button>
   ${E.practice ? "" : '<p class="mu" style="font-size:13px">Đã nộp một phần thì không quay lại được.</p>'}`;
 }
+// Bài đang làm được cất riêng, tải lại trang hay bị trình duyệt đóng tab vẫn còn.
+const EXKEY = KEY + "_ex";
+function keepExam() { try { if (V.ex) localStorage.setItem(EXKEY, JSON.stringify(V.ex)); else localStorage.removeItem(EXKEY); } catch (e) {} }
+function loadExam() { try { const E = JSON.parse(localStorage.getItem(EXKEY)); if (E && Array.isArray(E.secs) && E.secs[E.s] && E.secs[E.s].qs[E.i]) V.ex = E; } catch (e) {} }
 const exQ = () => V.ex && !V.ex.done && V.ex.secs[V.ex.s].qs[V.ex.i];
 
 /* ---------- Màn: Tập viết ---------- */
@@ -815,6 +826,11 @@ function listenMe(el) {
     heard = true;
     const alts = Array.from(e.results[0]).map(x => x.transcript);
     const best = alts.map(t => [matchRate(want, t), t]).sort((x, y) => y[0] - x[0])[0];
+    const q = tab === "quiz" && !V.quiz && exQ();
+    if (q && q.k === "speak" && q.zh === want) {
+      if (q.rate === undefined) { logAct("q"); if (best[0] >= .6) logAct("ok"); save(); }
+      q.rate = Math.max(q.rate || 0, best[0]); keepExam();
+    }
     show((best[0] >= .9 ? "✓ Tốt" : best[0] >= .6 ? "Gần đúng" : "Chưa đúng") + " " + Math.round(best[0] * 100) + "% · máy nghe: " + best[1], best[0] >= .9 ? "ok" : best[0] >= .6 ? "mid" : "no");
   };
   r.onerror = e => { heard = true; show(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Chưa được phép dùng micro." : e.error === "no-speech" ? "Chưa nghe thấy gì, thử lại." : "Không nhận dạng được (" + e.error + ").", "no"); };
@@ -998,6 +1014,7 @@ function go(t) { if (location.hash !== "#" + t) { try { location.hash = t; } cat
 function render() {
   renderNav(); renderTop();
   if (!W) return;
+  keepExam();
   if (V.src === "weak" && !weakList().length) V.src = "lv";
   const m = $("#m");
   m.innerHTML = tab === "plan" ? viewPlan() : tab === "flashcard" ? viewCard() : tab === "quiz" ? viewQuiz() : tab === "write" ? viewWrite() : tab === "words" ? viewWords() : tab === "grammar" ? viewGrammar() : tab === "read" ? viewRead() : viewSources();
@@ -1009,7 +1026,7 @@ function render() {
   const fq = $("#fq"); if (fq) fq.oninput = () => { V.fq = fq.value; $("#fl").innerHTML = findWords(fq.value); };
   if (tab === "write") drawWriter();
   if (tab === "flashcard" && V.ls) bindLesson();
-  const xa = $("#xans"); if (xa) xa.oninput = () => { const q = exQ(); if (q) q.text = xa.value; };
+  const xa = $("#xans"); if (xa) xa.oninput = () => { const q = exQ(); if (q) { q.text = xa.value; keepExam(); } };
   if (tab === "words") { const s = $("#s"); s.oninput = e => { V.q = e.target.value; $("#l").innerHTML = wordsList(); }; }
   const inp = tab === "quiz" && V.quiz && $("#ans");
   if (inp && !inp.disabled) { inp.focus(); inp.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); e.stopPropagation(); ACT.typed(); } }; }
@@ -1017,6 +1034,22 @@ function render() {
   if (Q && (Q.mode === "listen" || Q.mode === "hear") && Q.items[Q.n] && Q.pick === null && !Q.played) { Q.played = 1; say(Q.mode === "hear" ? sentText(Q.items[Q.n]) : Q.items[Q.n][0]); }
 }
 window.addEventListener("hashchange", () => { if (PL.on) plStop(); fromHash(); render(); window.scrollTo(0, 0); });
+
+// Trang web không tự báo được khi đã đóng, nên giao việc nhắc cho ứng dụng Lịch (tệp .ics).
+function icsText(time, start, end, url) {
+  const t = time.replace(":", "") + "00", day = d => d.replace(/-/g, "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//hsk//nhac hoc//VI", "BEGIN:VEVENT", "UID:hsk-nhac-hoc", "DTSTAMP:" + day(start) + "T000000Z",
+    "DTSTART:" + day(start) + "T" + t, "DURATION:PT20M", "RRULE:FREQ=DAILY" + (end >= start ? ";UNTIL=" + day(end) + "T235959" : ";COUNT=90"),
+    "SUMMARY:Học tiếng Trung HSK", "DESCRIPTION:Mở trang và làm 3 bước hôm nay: " + url,
+    "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:Đến giờ học tiếng Trung", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+function remind() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([icsText($("#rmt").value || "20:00", today(), S.end, location.href.split("#")[0])], { type: "text/calendar" }));
+  a.download = "nhac-hoc-hsk.ics"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast("Mở tệp vừa tải để thêm vào Lịch");
+}
 
 /* ---------- Xử lý bấm ---------- */
 function answer(ok) {
@@ -1075,6 +1108,7 @@ const ACT = {
   lhome: () => { V.ls = null; go("plan"); },
   lmore: () => { if (V.ls.review) startReview(); else { const L = V.ls; startLesson(L.list, L.day, L.idx, L.title); } render(); },
   greview: () => startReview(),
+  remind: () => remind(),
   xstart: () => startExam(),
   xpract: v => startExam(true, +v),
   xmore: () => startExam(true, V.ex.part),
@@ -1082,6 +1116,7 @@ const ACT = {
   xplay: () => { const q = exQ(); if (!q || (!V.ex.practice && (q.plays || 0) >= 2)) return; q.plays = (q.plays || 0) + 1; say(audioText(q)); render(); },
   xtile: v => { const q = exQ(); if (q && !q.checked) { q.line.push(+v); render(); } },
   xuntile: v => { const q = exQ(); if (q && !q.checked) { q.line = q.line.filter(k => k !== +v); render(); } },
+  xread: () => { const q = exQ(); if (q.rate === undefined) { logAct("q"); logAct("ok"); save(); } q.rate = 1; render(); },
   xshow: () => { exQ().shown = true; render(); },
   xvi: () => { const q = exQ(); q.vi = !q.vi; render(); },
   xlook: v => { V.look = V.look === v ? "" : v; if (V.look) say(v); render(); },
@@ -1222,7 +1257,7 @@ let seenDay = today();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== seenDay) { seenDay = today(); V.sel = null; render(); } });
 fromHash(); render();
 Promise.all([fetch("words.json").then(r => r.json()), fetch("grammar.json").then(r => r.json()), fetch("sentences.json").then(r => r.json()), fetch("hanviet.json").then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch("reading.json").then(r => r.ok ? r.json() : {}).catch(() => ({})), fetch("radicals.json").then(r => r.ok ? r.json() : RAD).catch(() => RAD), fetch("examples.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))])
-  .then(([w, g, s, h, rd, rad, ex]) => { W = w; G = g; ST = s; HV = h; RD = rd; RAD = rad; EX = ex; render(); })
+  .then(([w, g, s, h, rd, rad, ex]) => { W = w; G = g; ST = s; HV = h; RD = rd; RAD = rad; EX = ex; loadExam(); render(); })
   .catch(() => { $("#m").innerHTML = '<div class="loading">Không tải được dữ liệu. Kiểm tra mạng rồi tải lại trang.</div>'; });
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|claudeusercontent/.test(location.host)) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
 })();
