@@ -539,6 +539,92 @@ function listenMe(el) {
   try { r.start(); } catch (e) { show("Không bật được micro.", "no"); }
 }
 
+/* ---------- Nghe thụ động ---------- */
+// Máy tự đọc lần lượt: tiếng Trung, nghĩa tiếng Việt (nếu máy có giọng Việt), rồi tiếng Trung lần nữa.
+// shortcut: giọng đọc của trình duyệt thường dừng khi khóa màn hình; muốn nghe lúc tắt màn hình phải có file âm thanh thật.
+const PL = { on: false, i: 0, gen: 0, key: "", list: [], lock: null, timer: 0 };
+const viVoice = () => { try { return speechSynthesis.getVoices().filter(v => /^vi/i.test(v.lang))[0]; } catch (e) { return null; } };
+function plList(lv) {
+  const src = V.psrc || "words", key = src + lv + S.std + V.src;
+  if (PL.key !== key) {
+    PL.key = key; PL.i = 0;
+    PL.list = src === "les" ? (RD[lv] || []).reduce((all, l) => all.concat(l.s.map(s => ({ zh: s[1].replace(/ /g, ""), vi: s[2], sub: l.t }))), [])
+      : shuf(V.src === "weak" ? weakList() : lvl(lv)).map(w => ({ zh: w[0], py: w[1], vi: w[2] }));
+  }
+  return PL.list;
+}
+function plStop() {
+  PL.on = false; PL.gen++; clearTimeout(PL.timer);
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (PL.lock) { PL.lock.release(); PL.lock = null; }
+}
+function plSpeak(text, voice, lang, next) {
+  const gen = PL.gen;
+  let done = false;
+  // có trình duyệt không bao giờ báo đọc xong, nên kèm hẹn giờ dự phòng
+  const go2 = () => { if (done || gen !== PL.gen) return; done = true; clearTimeout(PL.timer); PL.timer = setTimeout(next, 600); };
+  PL.timer = setTimeout(go2, 2500 + text.length * 450);
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = lang; if (voice) u.voice = voice; u.rate = lang === "zh-CN" ? +S.rate || .8 : 1; u.onend = go2; u.onerror = go2; PL.u = u; speechSynthesis.speak(u); } catch (e) {}
+}
+function plPlay() {
+  if (!PL.on || !PL.list.length) return;
+  const x = PL.list[PL.i], vi = viVoice(), zh = next => plSpeak(x.zh, zhVoice, "zh-CN", next);
+  const forward = () => { PL.i = (PL.i + 1) % PL.list.length; render(); plPlay(); };
+  // nghĩa dài thì chỉ đọc ý đầu cho gọn
+  const meaning = x.py ? x.vi.replace(/\([^)]*\)/g, "").split(";")[0] : x.vi;
+  zh(() => vi && !V.pmute ? plSpeak(meaning, vi, "vi-VN", () => zh(forward)) : zh(forward));
+}
+function plView(lv) {
+  const list = plList(lv), x = list[PL.i];
+  const chip = (act, v, on, label) => `<button class="pill ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${label}</button>`;
+  return lvBar() + `<div class="chips-row">${chip("psrc", "words", V.psrc !== "les", "Từ vựng")}${chip("psrc", "les", V.psrc === "les", "Câu trong bài đọc")}${chip("pmute", "", !V.pmute, "Đọc nghĩa tiếng Việt")}</div>
+  ${!x ? '<p class="mu">Chưa có gì để nghe.</p>' : `<section class="card center pl"><small class="mu">${PL.i + 1} / ${list.length}${x.sub ? " · " + esc(x.sub) : ""}</small>
+    <div class="hz ${x.py ? "xl" : "pl-s"}">${esc(x.zh)}</div>${x.py ? `<div class="py">${pyHTML(x.py)}</div>` : ""}<div class="vn">${esc(x.vi)}</div>
+    <div class="row c"><button class="btn ghost" data-act="pstep" data-v="-1">← Trước</button><button class="btn primary" data-act="ptoggle">${PL.on ? "⏸ Tạm dừng" : "▶ Bật nghe"}</button><button class="btn ghost" data-act="pstep" data-v="1">Sau →</button></div></section>`}
+  <p class="mu" style="font-size:14px">Bật lên rồi vừa làm việc khác vừa nghe. Nên để màn hình sáng: nhiều điện thoại tắt giọng đọc khi khóa máy.${viVoice() ? "" : " Máy này chưa có giọng tiếng Việt nên chỉ đọc tiếng Trung."}</p>`;
+}
+
+/* ---------- Phim, nhạc, podcast ---------- */
+const yt = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+const MEDIA = [
+  ["Phim & hoạt hình", [
+    [yt("小猪佩奇 中文版"), "Heo Peppa tiếng Trung (小猪佩奇)", "Câu ngắn, nói chậm. Hợp HSK1–2."],
+    [yt("大耳朵图图 动画片"), "Đại Nhĩ Đóa Đồ Đồ (大耳朵图图)", "Hoạt hình gia đình, lời thoại đời thường. Hợp HSK2–3."],
+    [yt("以家人之名 第1集"), "Lấy danh nghĩa người nhà (以家人之名)", "Phim truyền hình đời thường. Hợp HSK4."],
+    ["https://chinese.littlefox.com/", "Little Fox Chinese", "Truyện hoạt hình chia cấp cho người học."],
+    ["https://wetv.vip/", "WeTV", "Phim Trung có phụ đề."],
+    ["https://www.iq.com/", "iQIYI", "Phim Trung có phụ đề."],
+    ["https://www.languagereactor.com/", "Language Reactor", "Tiện ích Chrome trên máy tính: hiện phụ đề kép khi xem YouTube, Netflix."]
+  ]],
+  ["Nhạc dễ học lời", [
+    [yt("月亮代表我的心 邓丽君 歌词"), "月亮代表我的心 (Ánh trăng nói hộ lòng tôi)", "Đặng Lệ Quân. Chậm, từ đơn giản."],
+    [yt("甜蜜蜜 邓丽君 歌词"), "甜蜜蜜 (Điềm mật mật)", "Đặng Lệ Quân. Giai điệu quen."],
+    [yt("朋友 周华健 歌词"), "朋友 (Bạn bè)", "Châu Hoa Kiện."],
+    [yt("童话 光良 歌词"), "童话 (Đồng thoại)", "Quang Lương."],
+    [yt("小幸运 田馥甄 歌词"), "小幸运 (Chút may mắn)", "Điền Phức Chân."],
+    [yt("稻香 周杰伦 歌词"), "稻香 (Hương lúa)", "Châu Kiệt Luân. Nhanh hơn, khó hơn."]
+  ]],
+  ["Podcast", [
+    ["https://teatimechinese.com/", "TeaTime Chinese", "Podcast nói chậm bằng tiếng Trung."],
+    ["https://coffeebreaklanguages.com/coffeebreakchinese/", "Coffee Break Chinese", "Bài nghe có giảng giải (tiếng Anh)."],
+    ["https://www.chinesepod.com/", "ChinesePod", "Bài nghe theo cấp, phần lớn trả phí."],
+    ["https://www.slow-chinese.com/", "Slow Chinese", "Bài nghe đọc chậm về đời sống Trung Quốc."]
+  ]]
+];
+const bare = t => String(t).normalize("NFD").replace(/[\u0300-\u036f\s]/g, "").toLowerCase();
+function findWords(q) {
+  const k = bare(q); if (!k) return "";
+  const seen = {}, hit = everything().filter(w => { if (seen[w[0]]) return false; const ok = w[0] === q.trim() || bare(w[1]) === k || (k.length > 1 && (w[0].indexOf(q.trim()) >= 0 || bare(w[1]).indexOf(k) === 0 || w[2].toLowerCase().indexOf(q.trim().toLowerCase()) >= 0)); if (ok) seen[w[0]] = 1; return ok; });
+  hit.sort((a, b) => (a[0] === q.trim() || bare(a[1]) === k ? 0 : 1) - (b[0] === q.trim() || bare(b[1]) === k ? 0 : 1));
+  return hit.slice(0, 8).map(w => `<div class="wr"><div class="m"><div class="hz">${esc(w[0])}</div><div>${pyHTML(w[1])} · ${esc(w[2])}</div></div>${sayBtn(w[0])}<button class="btn ${S.weak[w[0]] ? "good" : "ghost"}" data-act="addw" data-v="${esc(w[0])}">${S.weak[w[0]] ? "✓ Đang ôn" : "+ Ôn"}</button></div>`).join("") || '<p class="mu">Không thấy trong danh sách HSK1–4.</p>';
+}
+function mediaView() {
+  return `<section class="card"><h3>Nghe được từ nào, ghi từ đó</h3><p class="mu" style="margin:6px 0 10px">Đang xem phim mà gặp từ lạ: gõ chữ Hán, pinyin (không cần dấu) hoặc nghĩa, rồi bấm “+ Ôn”. Từ đó vào danh sách ôn của bạn.</p>
+    <input type="text" id="fq" aria-label="Tìm từ vừa nghe" placeholder="Ví dụ: pengyou, 朋友, bạn bè" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(V.fq || "")}"><div id="fl">${findWords(V.fq || "")}</div></section>` +
+    MEDIA.map(g => `<h3 class="src-h">${g[0]}</h3>` + g[1].map(r => `<a class="card src" href="${r[0]}" target="_blank" rel="noopener"><b>${esc(r[1])} ↗</b><div class="mu">${esc(r[2])}</div></a>`).join("")).join("") +
+    '<p class="mu" style="font-size:14px">Các liên kết dẫn ra trang ngoài, có nơi phải trả phí hoặc bị giới hạn theo nước.</p>';
+}
+
 /* ---------- Màn: Đọc & nghe ---------- */
 const lookup = t => { const seen = {}; return everything().filter(w => w[0] === t && !seen[w[1] + w[2]] && (seen[w[1] + w[2]] = 1)); };
 const tokens = (zh, i) => zh.split(" ").map((t, j) => /[\u3400-\u9fff]/.test(t) ? `<button class="tok ${V.tok && V.tok.id === i + "-" + j ? "on" : ""}" data-act="tok" data-v="${i}-${j}">${esc(t)}</button>` : esc(t)).join("");
@@ -549,7 +635,12 @@ function tokInfo(t) {
   return `<div class="tok-info">${found.length ? found.slice(0, 4).map(w => `<div><span class="hz">${esc(w[0])}</span> <b>${pyHTML(w[1])}</b> ${esc(w[2])}</div>`).join("") : "<div>" + esc(t) + ": chưa có trong danh sách từ.</div>"}</div>`;
 }
 function viewRead() {
-  const lv = V.src === "weak" ? 1 : V.lv, list = RD[lv] || [], x = V.les != null && V.lesLv === lv ? list[V.les] : null;
+  const mode = V.rmode || "les", lv = V.src === "weak" ? 1 : V.lv;
+  const tabs = `<div class="seg">${[["les", "Bài đọc"], ["listen", "Nghe thụ động"], ["media", "Phim · Nhạc"]].map(t => `<button class="${mode === t[0] ? "on" : ""}" data-act="rmode" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>`;
+  return tabs + (mode === "listen" ? plView(V.lv) : mode === "media" ? mediaView() : lessonView(lv));
+}
+function lessonView(lv) {
+  const list = RD[lv] || [], x = V.les != null && V.lesLv === lv ? list[V.les] : null;
   if (!x) return lvBar() + (list.length ? list.map((l, k) => { const d = S.read[lv + ":" + l.t];
     return `<button class="card les" data-act="les" data-v="${k}"><span class="tag">${esc(l.k)}</span><b>${esc(l.t)}</b><small class="mu">${d ? "Đã làm: đúng " + esc(d) : l.s.length + " câu · " + l.q.length + " câu hỏi"}</small></button>`; }).join("") : '<p class="mu">Chưa có bài đọc.</p>');
   return `<div class="row"><button class="btn ghost" data-act="les" data-v="-1">← Danh sách bài</button><button class="btn primary" data-act="playall">${ICON.sound} Nghe cả bài</button></div>
@@ -627,6 +718,7 @@ function render() {
   m.classList.remove("in");
   if (V.shown !== tab) { V.shown = tab; void m.offsetWidth; m.classList.add("in"); }
   if (tab === "plan") bindPlan();
+  const fq = $("#fq"); if (fq) fq.oninput = () => { V.fq = fq.value; $("#fl").innerHTML = findWords(fq.value); };
   if (tab === "write") drawWriter();
   if (tab === "words") { const s = $("#s"); s.oninput = e => { V.q = e.target.value; $("#l").innerHTML = wordsList(); }; }
   const inp = tab === "quiz" && V.quiz && $("#ans");
@@ -634,7 +726,7 @@ function render() {
   const Q = tab === "quiz" && V.quiz;
   if (Q && (Q.mode === "listen" || Q.mode === "hear") && Q.items[Q.n] && Q.pick === null && !Q.played) { Q.played = 1; say(Q.mode === "hear" ? sentText(Q.items[Q.n]) : Q.items[Q.n][0]); }
 }
-window.addEventListener("hashchange", () => { fromHash(); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { if (PL.on) plStop(); fromHash(); render(); window.scrollTo(0, 0); });
 
 /* ---------- Xử lý bấm ---------- */
 function answer(ok) {
@@ -662,6 +754,18 @@ const ACT = {
   tab: v => go(v),
   say: (v, el) => say(el.dataset.t),
   mic: (v, el) => listenMe(el),
+  rmode: v => { plStop(); V.rmode = v; render(); },
+  psrc: v => { plStop(); V.psrc = v; render(); },
+  pmute: () => { V.pmute = !V.pmute; render(); },
+  pstep: v => { const on = PL.on; plStop(); PL.i = (PL.i + +v + PL.list.length) % PL.list.length; PL.on = on; render(); if (on) plPlay(); },
+  ptoggle: () => {
+    if (PL.on) { plStop(); return render(); }
+    try { speechSynthesis.cancel(); } catch (e) {}
+    PL.on = true; PL.gen++;
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { if (PL.on) PL.lock = l; else l.release(); }, () => {});
+    render(); plPlay();
+  },
+  addw: v => { if (!S.weak[v]) { markBad(v); save(); toast("Đã thêm " + v + " vào danh sách ôn"); } $("#fl").innerHTML = findWords(V.fq || ""); },
   les: v => { V.les = +v < 0 ? null : +v; V.lesLv = V.src === "weak" ? 1 : V.lv; V.rq = {}; V.tok = null; V.vi = false; const x = V.les === null ? null : RD[V.lesLv][V.les]; V.ord = x ? x.q.map(q => shuf(q[1].map((o, j) => j))) : []; try { speechSynthesis.cancel(); } catch (e) {} render(); window.scrollTo(0, 0); },
   tok: (v, el) => { V.tok = V.tok && V.tok.id === v ? null : { id: v, t: el.textContent }; if (V.tok) say(V.tok.t); render(); },
   vi: () => { V.vi = !V.vi; render(); },
@@ -673,7 +777,7 @@ const ACT = {
     render();
   },
   gx: v => { const p = v.split(":"); if (V.gx[p[0]] !== undefined) return; V.gx[p[0]] = +p[1]; render(); },
-  lv: v => { V.lv = +v; V.src = "lv"; V.les = null; V.deck = null; V.quiz = null; V.wl = null; V.q = ""; render(); },
+  lv: v => { plStop(); V.lv = +v; V.src = "lv"; V.les = null; V.deck = null; V.quiz = null; V.wl = null; V.q = ""; render(); },
   weakset: () => {
     V.src = "weak"; const L = weakList();
     if (tab === "flashcard") return startDeck(L, "Từ hay sai");

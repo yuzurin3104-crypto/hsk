@@ -292,3 +292,6 @@ button.les{display:flex;flex-direction:column;align-items:flex-start;gap:4px;wid
 .linklike{font:inherit;color:var(--ac);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .week{display:flex;justify-content:space-between;margin-top:14px}.week i{font-style:normal;font-size:12px;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:4px}
 .week b{width:30px;height:30px;border-radius:50%;background:var(--bg2);display:flex;align-items:center;justify-content:center}.week .on b{background:var(--ok);color:#fff}.week .now b{outline:2px solid var(--ac);outline-offset:2px}
+.chips-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.chips-row .pill{cursor:pointer;font:inherit;font-size:14px}.chips-row .pill.on{background:var(--acs);color:var(--ac);border-color:var(--ac)}
+.pl .hz.pl-s{font-size:30px;line-height:1.6;margin:14px 0}.pl .row{margin-top:16px}
+#fl .wr{margin-top:8px}
