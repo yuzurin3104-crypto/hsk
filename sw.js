@@ -1,5 +1,5 @@
 // Bản cài như app (PWA). Đổi số phiên bản khi sửa trang để máy người dùng lấy bản mới.
-const C = "hsk14-v3";
+const C = "hsk14-v4";
 const CORE = ["./", "index.html", "style.css", "app.js", "words.json", "grammar.json", "manifest.json", "icon192.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(CORE))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));

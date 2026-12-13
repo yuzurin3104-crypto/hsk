@@ -200,13 +200,16 @@ function bindPlan() {
 }
 
 /* ---------- Màn: Thẻ từ ---------- */
-function startDeck(list, title, dayIso, dayIdx) { V.deck = shuf(list); V.dTitle = title; V.dDay = dayIso || null; V.dIdx = dayIdx == null ? null : dayIdx; V.i = 0; V.sk = 0; V.su = 0; go("flashcard"); }
+const todo = list => list.filter(w => !S.known[w[0]]);
+function startDeck(list, title, dayIso, dayIdx, skip) { V.full = list; V.deck = shuf(skip ? todo(list) : list); V.dTitle = title; V.dDay = dayIso || null; V.dIdx = dayIdx == null ? null : dayIdx; V.i = 0; V.sk = 0; V.su = 0; go("flashcard"); }
 function viewCard() {
-  if (!V.deck) { V.deck = shuf(lvl(V.lv)); V.dTitle = "HSK" + V.lv; V.dDay = null; V.i = 0; V.sk = V.su = 0; }
+  if (!V.deck) { V.full = lvl(V.lv); V.deck = shuf(todo(V.full)); V.dTitle = "HSK" + V.lv; V.dDay = null; V.i = 0; V.sk = V.su = 0; }
   const w = V.deck[V.i], n = V.deck.length;
+  const skipped = V.full.filter(x => V.deck.indexOf(x) < 0).length;
+  const allBtn = skipped ? `<button class="btn ghost" data-act="deckall">Ôn lại tất cả ${V.full.length} từ</button>` : "";
   if (!w) {
     if (V.dDay) step(V.dDay, "c");
-    return lvBar() + `<section class="card center"><div style="font-size:48px">🎉</div><h2>Xong ${n} lượt thẻ</h2><p class="mu">Đã nhớ ${V.sk} · Chưa nhớ ${V.su}</p><div class="row c"><button class="btn ghost" data-act="again">Học lại bộ này</button>${V.dIdx != null ? `<button class="btn primary" data-act="test" data-v="${V.dIdx}">Kiểm tra ngay</button>` : `<button class="btn primary" data-act="tab" data-v="quiz">Làm kiểm tra</button>`}</div></section>`;
+    return lvBar() + `<section class="card center"><div style="font-size:48px">🎉</div><h2>${n ? `Xong ${n} lượt thẻ` : "Bạn đã thuộc hết bộ này"}</h2>${n ? `<p class="mu">Đã nhớ ${V.sk} · Chưa nhớ ${V.su}</p>` : ""}<div class="row c">${n ? `<button class="btn ghost" data-act="again">Học lại bộ này</button>` : ""}${allBtn}${V.dIdx != null ? `<button class="btn primary" data-act="test" data-v="${V.dIdx}">Kiểm tra ngay</button>` : `<button class="btn primary" data-act="tab" data-v="quiz">Làm kiểm tra</button>`}</div></section>`;
   }
   return lvBar() + `<div class="deck-h"><span>${esc(V.dTitle)}</span><span>${V.i + 1} / ${n}</span></div><div class="bar"><i style="width:${(V.i / n * 100).toFixed(1)}%"></i></div>
   <div class="flip" data-act="flip" role="button" tabindex="0" aria-label="Lật thẻ"><div class="fi">
@@ -214,7 +217,7 @@ function viewCard() {
     <div class="face back"><div class="hz lg">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div><div class="en">${esc(w[3] || "")}</div></div>
   </div></div>
   <div class="acts">${sayBtn(w[0])}<button class="btn bad" data-act="mark" data-v="0">Chưa nhớ</button><button class="btn good" data-act="mark" data-v="1">Đã nhớ ✓</button><button class="icon-btn" data-act="writeone" aria-label="Tập viết từ này">${ICON.pen2}</button></div>
-  <p class="keys d-only"><kbd>Space</kbd> lật thẻ · <kbd>1</kbd> chưa nhớ · <kbd>2</kbd> đã nhớ · <kbd>S</kbd> nghe</p>`;
+  <p class="keys d-only"><kbd>Space</kbd> lật thẻ · <kbd>1</kbd> chưa nhớ · <kbd>2</kbd> đã nhớ · <kbd>S</kbd> nghe</p>${skipped ? `<p class="mu center">Đang bỏ qua ${skipped} từ đã thuộc.</p><div class="row c">${allBtn}</div>` : ""}`;
 }
 
 /* ---------- Màn: Kiểm tra ---------- */
@@ -370,8 +373,9 @@ const ACT = {
     logAct("c"); save(); V.i++; render();
   },
   again: () => { V.deck = shuf(V.deck.filter((w, k, a) => a.indexOf(w) === k)); V.i = 0; V.sk = V.su = 0; render(); },
+  deckall: () => { V.deck = shuf(V.full); V.i = 0; V.sk = V.su = 0; render(); },
   sel: v => { V.sel = +v; render(); },
-  study: v => { const p = plan()[+v]; startDeck(p.k === "new" ? withWeak(p.list) : p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
+  study: v => { const p = plan()[+v]; startDeck(p.k === "new" ? withWeak(p.list) : p.list, "Ngày " + (p.d + 1), iso(p.date), p.d, p.k === "new"); },
   test: v => { const p = plan()[+v]; startQuiz(p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
   wday: v => { const p = plan()[+v]; V.wl = p.list; V.wTitle = "Ngày " + (p.d + 1); V.wDay = iso(p.date); V.wi = 0; go("write"); },
   writeone: () => { V.wl = V.deck; V.wi = V.i; V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
@@ -401,12 +405,12 @@ const ACT = {
     try { navigator.clipboard.writeText(code).then(() => toast("Đã chép mã sao lưu"), fallback); } catch (e) { fallback(); }
   },
   restore: () => {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!o || typeof o.done !== "object") throw 0; Object.assign(S, o); resetCache(); save(); V.sel = null; toast("Đã khôi phục tiến độ"); render(); }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!o || typeof o.done !== "object") throw 0; Object.assign(S, o); resetCache(); save(); V.sel = null; V.deck = null; toast("Đã khôi phục tiến độ"); render(); }
     catch (e) { toast("Mã sao lưu không hợp lệ"); }
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log"].forEach(k => S[k] = {}); save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log"].forEach(k => S[k] = {}); V.deck = null; save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {
