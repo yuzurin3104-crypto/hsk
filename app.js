@@ -18,9 +18,9 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-["done", "known", "weak", "steps", "log"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
+["done", "known", "weak", "steps", "log", "wrote"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* ---------- Biểu tượng ---------- */
@@ -115,7 +115,7 @@ function plan() {
 const withWeak = list => { const h = new Set(list.map(w => w[0])); return list.concat(weakList().filter(w => !h.has(w[0])).slice(0, 10)); };
 
 /* ---------- Trạng thái màn hình (không lưu) ---------- */
-const V = { lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, wDone: {}, sel: null, resetArm: 0, setOpen: false };
+const V = { lv: 1, src: "lv", deck: null, dTitle: "", dDay: null, dIdx: null, i: 0, sk: 0, su: 0, quiz: null, q: "", filter: "all", wl: null, wTitle: "", wDay: null, wi: 0, sel: null, resetArm: 0, setOpen: false };
 
 /* ---------- Khung chung ---------- */
 function renderNav() {
@@ -193,8 +193,13 @@ function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
   on("goal", e => { S.goal = +e.target.value; save(); render(); });
   on("std", e => { S.std = e.target.value; resetCache(); dropLists(); save(); render(); });
-  on("st", e => { if (e.target.value && e.target.value < S.end) { S.start = e.target.value; V.sel = null; save(); render(); } else { toast("Ngày bắt đầu phải trước ngày kết thúc"); render(); } });
-  on("en", e => { if (e.target.value && e.target.value > S.start) { S.end = e.target.value; V.sel = null; save(); render(); } else { toast("Ngày kết thúc phải sau ngày bắt đầu"); render(); } });
+  const range = (start, end) => {
+    const n = Math.round((parse(end) - parse(start)) / 864e5) + 1;
+    if (n >= 7 && n <= 180) { S.start = start; S.end = end; V.sel = null; save(); } else toast("Lộ trình phải dài từ 7 đến 180 ngày");
+    render();
+  };
+  on("st", e => range(e.target.value, S.end));
+  on("en", e => range(S.start, e.target.value));
   on("tc", e => { S.tc = e.target.checked; save(); });
   const d = $("details.set"); if (d) d.ontoggle = () => { V.setOpen = d.open; };
   const r = $("#rate"); if (r) r.oninput = e => { S.rate = +e.target.value; $("#rv").textContent = S.rate; save(); };
@@ -264,7 +269,8 @@ function viewQuiz() {
 }
 
 /* ---------- Màn: Tập viết ---------- */
-const wPos = w => `Từ ${V.wi + 1} / ${V.wl.length}${V.wDone[w[0]] ? " · ✓ đã viết" : ""}`;
+const wrote = w => S.wrote[w[0]] === today();
+const wPos = w => `Từ ${V.wi + 1} / ${V.wl.length}${wrote(w) ? " · ✓ đã viết" : ""}`;
 function viewWrite() {
   if (!V.wl) { V.wl = V.src === "weak" ? weakList() : lvl(V.lv); V.wTitle = V.src === "weak" ? "Từ hay sai" : "HSK" + V.lv; V.wDay = null; V.wi = 0; }
   const w = V.wl[V.wi];
@@ -300,9 +306,9 @@ function quizAll(k, miss) {
     miss += s.totalMistakes;
     if (k + 1 < writer.length) return quizAll(k + 1, miss);
     $("#hwmsg").textContent = miss ? `Xong! Sai ${miss} nét.` : "Hoàn hảo! Không sai nét nào.";
-    if (V.wDone[w[0]] !== today()) { V.wDone[w[0]] = today(); logAct("w"); save(); }
+    if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); save(); }
     if ($("#wpos") && V.wl[V.wi] === w) $("#wpos").textContent = wPos(w);
-    if (V.wDay && V.wl.filter(x => V.wDone[x[0]]).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
+    if (V.wDay && V.wl.filter(wrote).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
   } });
 }
 
@@ -362,6 +368,12 @@ function render() {
 window.addEventListener("hashchange", () => { fromHash(); render(); window.scrollTo(0, 0); });
 
 /* ---------- Xử lý bấm ---------- */
+function validBackup(o) {
+  const obj = x => !!x && typeof x === "object", ok = (k, f) => !(k in o) || f(o[k]);
+  return obj(o) && obj(o.done) && ["known", "weak", "steps", "log", "wrote"].every(k => ok(k, obj)) &&
+    ["start", "end"].every(k => ok(k, v => /^\d{4}-\d\d-\d\d$/.test(v))) &&
+    ok("std", v => v === "n" || v === "o") && ok("goal", v => !!GOALS[v]) && ok("qmode", v => !!QM[v]);
+}
 const ACT = {
   tab: v => go(v),
   say: (v, el) => say(el.dataset.t),
@@ -385,7 +397,7 @@ const ACT = {
   study: v => { const p = plan()[+v]; startDeck(p.k === "new" ? withWeak(p.list) : p.list, "Ngày " + (p.d + 1), iso(p.date), p.d, p.k === "new"); },
   test: v => { const p = plan()[+v]; startQuiz(p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
   wday: v => { const p = plan()[+v]; V.wl = p.list; V.wTitle = "Ngày " + (p.d + 1); V.wDay = iso(p.date); V.wi = 0; go("write"); },
-  writeone: () => { V.wl = V.deck.filter((x, k, a) => a.indexOf(x) === k); V.wi = V.wl.indexOf(V.deck[V.i]); V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
+  writeone: () => { V.wl = V.full; V.wi = Math.max(0, V.full.indexOf(V.deck[V.i])); V.wTitle = V.dTitle; V.wDay = V.dDay; go("write"); },
   weakstudy: () => { V.src = "weak"; startDeck(weakList(), "Từ hay sai"); },
   weaktest: () => { V.src = "weak"; startQuiz(weakList(), "Từ hay sai"); },
   done: v => { S.done[v] = !S.done[v]; save(); render(); },
@@ -412,12 +424,12 @@ const ACT = {
     try { navigator.clipboard.writeText(code).then(() => toast("Đã chép mã sao lưu"), fallback); } catch (e) { fallback(); }
   },
   restore: () => {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!o || typeof o.done !== "object") throw 0; Object.assign(S, o); resetCache(); dropLists(); save(); V.sel = null; toast("Đã khôi phục tiến độ"); render(); }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob($("#rs").value.trim())))); if (!validBackup(o)) throw 0; Object.assign(S, o); resetCache(); dropLists(); save(); V.sel = null; toast("Đã khôi phục tiến độ"); render(); }
     catch (e) { toast("Mã sao lưu không hợp lệ"); }
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log"].forEach(k => S[k] = {}); dropLists(); V.wDone = {}; save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote"].forEach(k => S[k] = {}); dropLists(); save(); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {
@@ -425,7 +437,7 @@ document.addEventListener("click", e => {
   const f = ACT[el.dataset.act]; if (f) f(el.dataset.v, el);
 });
 document.addEventListener("keydown", e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const q = s => $("#m").querySelector(s), k = e.key.toLowerCase();
   if ((k === " " || k === "enter") && e.target.closest("button, a, summary")) return;
   if (tab === "flashcard" && V.deck && V.deck[V.i]) {
@@ -438,6 +450,8 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------- Khởi động ---------- */
+let seenDay = today();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && today() !== seenDay) { seenDay = today(); V.sel = null; render(); } });
 fromHash(); render();
 Promise.all([fetch("words.json").then(r => r.json()), fetch("grammar.json").then(r => r.json())])
   .then(([w, g]) => { W = w; G = g; render(); })
