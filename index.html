@@ -1,196 +1,33 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#b3261e"><link rel="apple-touch-icon" href="icon192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ôn tiếng Trung HSK1–4</title>
-<meta name="claude:search" content="Trang học tiếng Trung HSK1 đến HSK4 bằng tiếng Việt: lịch ôn theo mốc ngày, flashcard, trắc nghiệm nhiều kiểu, tập viết theo thứ tự nét, ôn lại từ hay sai, tra từ, ngữ pháp và nguồn tham khảo. Giống ứng dụng học từ vựng kiểu Anki hoặc HelloChinese.">
-<style>
-:root{--bg:#faf7f2;--card:#fff;--tx:#201c18;--mu:#6f675f;--ac:#b3261e;--ln:#e6ded3;--ok:#1e7a46;--wa:#9a6200}
-@media (prefers-color-scheme:dark){:root{--bg:#151311;--card:#201d1a;--tx:#f1ece5;--mu:#a89f95;--ac:#ff7a6e;--ln:#37312b;--ok:#5fd393;--wa:#f0b44c}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif;padding:0 14px 48px}
-main,header,nav{max-width:680px;margin:auto}h1{font-size:22px;margin:16px 0 8px}h2{font-size:18px;margin:18px 0 6px}
-nav button{padding:6px 10px;font-size:15px}
-nav{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
-button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:8px 12px}
-button{cursor:pointer}button.on{background:var(--ac);border-color:var(--ac);color:var(--bg)}
-.c{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:10px 0}
-.mu{color:var(--mu);font-size:14px}.en{color:var(--mu);font-size:13px;font-style:italic}.warn{color:var(--wa)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.hz{font-size:64px;line-height:1.2;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
-.fl{text-align:center;min-height:220px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
-.w{display:flex;gap:10px;border-bottom:1px solid var(--ln);padding:8px 0;align-items:center}.w b{font-size:22px;min-width:74px}.w div{flex:1}
-.q button.o{display:block;width:100%;text-align:left;margin:6px 0}.q .g{border:2px solid var(--ok)}.q .b{border:2px solid var(--ac)}
-.q .o.big{font-size:28px;text-align:center}
-progress{width:100%;accent-color:var(--ac)}a{color:var(--ac)}.done{opacity:.55}
-.box{display:inline-block;border:1px solid var(--ln);border-radius:10px;margin:4px;background:
- linear-gradient(var(--ln),var(--ln)) center/100% 1px no-repeat,linear-gradient(90deg,var(--ln),var(--ln)) center/1px 100% no-repeat,var(--card)}
-kbd{border:1px solid var(--ln);border-radius:4px;padding:0 4px;font-size:12px}
-</style></head><body>
-<header><h1>汉语 Ôn HSK1–4</h1><div id="voice" class="mu warn"></div></header>
-<nav id="nav"></nav><main id="m">Đang tải từ vựng…</main>
+<meta name="claude:search" content="Trang học tiếng Trung HSK1 đến HSK4 bằng tiếng Việt: lộ trình theo lịch có mốc, thẻ từ lật, kiểm tra nhiều kiểu, tập viết theo thứ tự nét, ôn lại từ hay sai, tra từ vựng và ngữ pháp. Giao diện giấy ấm với chữ Hán tô màu theo thanh điệu, giống ứng dụng học từ kiểu Anki hay HelloChinese.">
+<meta name="description" content="Lộ trình ôn HSK1–4 bằng tiếng Việt: thẻ từ, kiểm tra, tập viết chữ Hán, ngữ pháp.">
+<meta name="theme-color" content="#c0392b">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><span class="logo">汉</span><div><b>HSK Lộ trình</b><small>HSK1–4 · tiếng Việt</small></div></div>
+  <nav id="nav" aria-label="Mục chính"></nav>
+</aside>
+<div class="main">
+  <header class="top" id="top"></header>
+  <div id="voice" class="banner" hidden></div>
+  <main id="m"><div class="loading">Đang tải từ vựng…</div></main>
+  <footer>Dữ liệu: complete-hsk-vocabulary · CVDICT · hanzi-writer — xem mục Nguồn</footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.3/dist/hanzi-writer.min.js"></script>
-<script>
-const G={1:[["是 – là","我是学生。","Tôi là học sinh."],["吗 – câu hỏi có/không","你忙吗？","Bạn bận không?"],["呢 – còn…thì sao?","我很好，你呢？","Tôi khỏe, còn bạn?"],["的 – sở hữu, định ngữ","我的书 / 好看的衣服","Sách của tôi / quần áo đẹp"],["不 / 没(有) – phủ định","我不去。我没去。","Tôi không đi. Tôi đã không đi."],["Thời gian, nơi chốn đứng trước động từ","我明天在家学习。","Mai tôi học ở nhà."],["Số + lượng từ + danh từ","三个人，两本书","Ba người, hai quyển sách"],["几 / 多少 – hỏi số lượng","你有几个哥哥？","Bạn có mấy anh trai?"],["在 – ở; đang","他在学校。他在看书。","Anh ấy ở trường. Anh ấy đang đọc sách."],["想 / 会 / 能 / 可以 – muốn, biết, có thể","我会说汉语。","Tôi biết nói tiếng Trung."],["太…了 – quá…","太好了！","Tuyệt quá!"]],
-2:[["了 – hành động đã xảy ra","我吃了饭。","Tôi ăn cơm rồi."],["过 – đã từng","我去过中国。","Tôi từng đến Trung Quốc."],["正在…呢 – đang","他正在看书呢。","Anh ấy đang đọc sách."],["比 – so sánh hơn","他比我高。","Anh ấy cao hơn tôi."],["没有…那么… – không bằng","我没有他那么高。","Tôi không cao bằng anh ấy."],["因为…所以… – vì…nên…","因为下雨，所以我不去。","Vì mưa nên tôi không đi."],["虽然…但是… – tuy…nhưng…","虽然很累，但是很高兴。","Tuy mệt nhưng rất vui."],["得 – bổ ngữ trạng thái","你说得很好。","Bạn nói rất hay."],["要…了 / 快…了 – sắp","快要下雨了。","Sắp mưa rồi."],["Bổ ngữ xu hướng 来/去","他回来了。","Anh ấy về rồi."],["一边…一边… – vừa…vừa…","他一边吃饭一边看电视。","Anh ấy vừa ăn vừa xem TV."]],
-3:[["把 – xử lý tân ngữ","请把门打开。","Hãy mở cửa ra."],["被 – bị động","我的手机被他拿走了。","Điện thoại tôi bị anh ấy lấy đi."],["越来越 – ngày càng","天气越来越冷。","Trời ngày càng lạnh."],["一…就… – hễ…là…","我一到家就睡觉。","Tôi về đến nhà là ngủ."],["如果…就… – nếu…thì…","如果有时间，我就去。","Nếu rảnh tôi sẽ đi."],["Bổ ngữ khả năng 得/不","听得懂 / 听不懂","Nghe hiểu / không hiểu"],["Bổ ngữ kết quả 完/好/到/懂","作业我写完了。","Bài tập tôi làm xong rồi."],["除了…以外，还/都…","除了汉语以外，我还学英语。","Ngoài tiếng Trung, tôi còn học tiếng Anh."],["是…的 – nhấn mạnh thời gian, cách thức","我是坐飞机来的。","Tôi đến bằng máy bay."],["又…又… – vừa…vừa… (tính chất)","这个苹果又大又甜。","Quả táo này vừa to vừa ngọt."],["先…然后… – trước…sau đó…","先洗手，然后吃饭。","Rửa tay trước rồi ăn."],["跟…一样 – giống như","我跟你一样高。","Tôi cao bằng bạn."]],
-4:[["不但…而且… – không những…mà còn…","他不但会说，而且会写。","Anh ấy không chỉ nói mà còn viết được."],["即使…也… – cho dù…cũng…","即使下雨，我也去。","Dù mưa tôi vẫn đi."],["无论…都… – bất kể…đều…","无论多忙，他都运动。","Bận mấy anh ấy cũng tập."],["只要…就… – chỉ cần…là…","只要努力，就能学好。","Chỉ cần cố là học tốt."],["只有…才… – chỉ có…mới…","只有练习，才能进步。","Có luyện mới tiến bộ."],["连…都/也… – ngay cả…cũng…","他连这个字都不认识。","Chữ này anh ấy cũng không biết."],["既然…就… – đã…thì…","既然来了，就多住几天吧。","Đã đến rồi thì ở thêm vài hôm."],["不管…都… – mặc kệ…đều…","不管你去不去，我都去。","Bạn đi hay không tôi vẫn đi."],["对…来说 – đối với…mà nói","对我来说，汉字很难。","Với tôi, chữ Hán khó."],["由于… – do, bởi vì (trang trọng)","由于天气不好，比赛取消了。","Do thời tiết xấu, trận đấu bị hủy."],["尽管…但是… – mặc dù…nhưng…","尽管很累，但是他没休息。","Dù mệt anh ấy không nghỉ."],["Câu chữ 被 phủ định: 没被…","我没被老师批评。","Tôi không bị thầy phê bình."]]};
-const KEY="hsk14";let S={std:"n",goal:3,start:"2026-12-13",end:"2027-01-11",done:{},known:{},weak:{},qmode:"hv"};
-try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
-S.weak=S.weak||{};S.known=S.known||{};S.done=S.done||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-let W,tab="plan",lv=1,deck=null,title="",i=0,flip=false,quiz=null,q="",wi=0,wlist=null,wtitle="";
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const lvl=n=>W[S.std][n-1];
-const GOALS={3:"Ôn HSK1–3 (chuẩn bị lên HSK4)",5:"Học trước từ mới HSK4",4:"Ôn cả HSK1–4 (sắp thi HSK4)"};
-const levels=()=>S.goal==5?[4]:[1,2,3,4].slice(0,S.goal);
-const all=()=>levels().flatMap(lvl);
-const everything=()=>[1,2,3,4].flatMap(lvl);
-const byH=h=>everything().find(w=>w[0]==h);
-const levelOf=h=>{for(const l of [1,2,3,4])if(lvl(l).some(w=>w[0]==h))return l;return 4};
-const shuf=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[a[k],a[j]]=[a[j],a[k]]}return a};
-const weakList=()=>Object.keys(S.weak).map(byH).filter(Boolean).sort((a,b)=>S.weak[b[0]]-S.weak[a[0]]);
-const bad=h=>{S.weak[h]=(S.weak[h]||0)+1;delete S.known[h]};
-const good=h=>{if(S.weak[h]){S.weak[h]--;if(!S.weak[h])delete S.weak[h]}};
-let zhVoice=null;
-function pickVoice(){try{const v=speechSynthesis.getVoices();zhVoice=v.find(x=>/zh[-_]CN/i.test(x.lang))||v.find(x=>/^zh/i.test(x.lang))||null;$("voice").textContent=v.length&&!zhVoice?"Máy này chưa có giọng đọc tiếng Trung nên nút 🔊 có thể không kêu. Hãy thêm giọng Trung (Quan Thoại) trong cài đặt máy.":""}catch(e){$("voice").textContent="Trình duyệt này không hỗ trợ phát âm."}}
-try{speechSynthesis.onvoiceschanged=pickVoice;setTimeout(pickVoice,800)}catch(e){}
-function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";if(zhVoice)u.voice=zhVoice;u.rate=.8;speechSynthesis.speak(u)}catch(e){}}
-const day=s=>new Date(s+"T00:00:00"),fmt=d=>d.toLocaleDateString("vi-VN",{weekday:"short",day:"2-digit",month:"2-digit"});
-const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-function plan(){
- const n=Math.max(7,Math.min(180,Math.round((day(S.end)-day(S.start))/864e5)+1));
- const kind=[];for(let d=0;d<n;d++)kind.push(d>=n-4?"final":d%7==6?"review":"new");
- const words=all(),slots=kind.filter(k=>k=="new").length;let used=0,s=0,week=[];
- const gram=levels().flatMap(l=>G[l].map(g=>[l,g]));
- return kind.map((k,d)=>{const date=day(S.start);date.setDate(date.getDate()+d);const p={d,date,k,list:[],g:null};
-  if(k=="new"){const to=Math.round((s+1)*words.length/slots);p.list=words.slice(used,to);p.g=gram[Math.floor(s*gram.length/slots)];used=to;s++;week.push(...p.list)}
-  else if(k=="review"){p.list=week;week=[]}
-  else{const part=d-(n-4);p.list=part==3?words.filter(w=>!S.known[w[0]]):words.filter((_,j)=>j%3==part)}
-  return p});
-}
-const NAME={new:"Học từ mới",review:"Ôn cả tuần + kiểm tra",final:"Tổng ôn"};
-const withWeak=list=>{const h=new Set(list.map(w=>w[0]));return list.concat(weakList().filter(w=>!h.has(w[0])).slice(0,10))};
-function start(list,t){deck=shuf(list);title=t;i=0;flip=false;tab="card";render()}
-const TONES={a:"āáǎàa",e:"ēéěèe",i:"īíǐìi",o:"ōóǒòo",u:"ūúǔùu",ü:"ǖǘǚǜü"};
-function toneVariants(p){const out=new Set(),chars=[...p];
- chars.forEach((c,k)=>{for(const[v,t]of Object.entries(TONES)){const idx=t.indexOf(c);if(idx>=0&&idx<4){for(let z=0;z<5;z++)if(z!=idx){const cc=chars.slice();cc[k]=t[z];out.add(cc.join(""))}}}});
- return shuf([...out]).filter(x=>x!=p)}
-function startQuiz(list,t){if(!list.length)return;quiz={t,items:shuf(list).slice(0,20),pool:all().length>40?all():everything(),n:0,ok:0,wrong:[],pick:null,list};makeOpts();tab="quiz";render()}
-function makeOpts(){const a=quiz.items[quiz.n];if(!a)return;quiz.pick=null;
- if(S.qmode=="py"){let v=toneVariants(a[1]).slice(0,3);if(v.length<3)v=v.concat(shuf(quiz.pool.filter(w=>w[1]!=a[1]&&!v.includes(w[1]))).slice(0,3-v.length).map(w=>w[1]));quiz.opts=shuf([a[1],...v]);quiz.ans=a[1];return}
- const o=shuf(quiz.pool.filter(w=>w[2]!=a[2]&&w[0]!=a[0])).slice(0,3);quiz.opts=shuf([a,...o]);quiz.ans=a}
-const QM={hv:"Chữ Hán → nghĩa",vh:"Nghĩa → chữ Hán",listen:"Nghe → chọn chữ",py:"Chọn pinyin đúng (thanh điệu)"};
-function render(){
- const m=$("m");
- $("nav").innerHTML=[["plan","Lịch ôn"],["card","Flashcard"],["quiz","Trắc nghiệm"],["write","Tập viết"],["words","Từ vựng"],["gram","Ngữ pháp"],["ref","Nguồn"]].map(t=>`<button class="${tab==t[0]?"on":""}" data-tab="${t[0]}">${t[1]}</button>`).join("");
- const lvBtns=()=>`<div class="row">${[1,2,3,4].map(l=>`<button class="${lv==l?"on":""}" data-lv="${l}">HSK${l}</button>`).join("")}${weakList().length?`<button data-weakdeck class="${title=="Từ hay sai"?"on":""}">Từ hay sai (${weakList().length})</button>`:""}</div>`;
- if(tab=="plan"){
-  const P=plan(),today=iso(new Date()),done=P.filter(p=>S.done[iso(p.date)]).length;
-  const next=P.find(p=>iso(p.date)>=today&&!S.done[iso(p.date)])||P[P.length-1];
-  const late=P.filter(p=>iso(p.date)<today&&!S.done[iso(p.date)]);
-  const perDay=Math.round(all().length/P.filter(p=>p.k=="new").length);
-  const card=p=>`<div class="c ${S.done[iso(p.date)]?"done":""}"><b>Ngày ${p.d+1} · ${fmt(p.date)}</b><div>${NAME[p.k]}: ${p.list.length} từ${p.k=="new"&&weakList().length?` + ôn tối đa 10 từ hay sai`:""}</div>${p.g?`<div class="mu">Ngữ pháp HSK${p.g[0]}: ${esc(p.g[1][0])} — ${esc(p.g[1][1])}</div>`:""}<div class="row" style="margin-top:8px"><button data-study="${p.d}">Học thẻ</button><button data-test="${p.d}">Kiểm tra</button><button data-wday="${p.d}">Tập viết</button><button data-done="${iso(p.date)}" class="${S.done[iso(p.date)]?"on":""}">${S.done[iso(p.date)]?"✓ Đã xong":"Đánh dấu xong"}</button></div></div>`;
-  const marks=P.filter(p=>p.k=="review").map((p,j)=>`<div>Tuần ${j+1}: ôn và kiểm tra ngày ${fmt(p.date)}</div>`).join("")+`<div>Tổng ôn: ${fmt(P[P.length-4].date)} → ${fmt(P[P.length-1].date)} (ngày cuối chỉ ôn từ chưa thuộc)</div>`;
-  m.innerHTML=`<div class="c"><div class="row"><select id="goal">${Object.entries(GOALS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select><select id="std"><option value="n">Chuẩn mới HSK 3.0 (thi từ 13/12/2026)</option><option value="o">Chuẩn cũ HSK 2.0 (giáo trình cũ)</option></select></div>
-  <div class="row" style="margin-top:8px"><label class="mu">Từ <input type="date" id="st" value="${S.start}"></label><label class="mu">đến <input type="date" id="en" value="${S.end}"></label></div>
-  <p class="mu" style="margin:8px 0 0">${all().length} từ · khoảng ${perDay} từ mỗi ngày học${perDay>60?` · <span class="warn">khá nặng, nên lùi ngày kết thúc hoặc chọn mục tiêu nhẹ hơn</span>`:""}</p></div>
-  <p>Đã xong ${done}/${P.length} ngày · đã thuộc ${all().filter(w=>S.known[w[0]]).length}/${all().length} từ</p><progress max="${P.length}" value="${done}"></progress>
-  ${late.length?`<div class="c warn">Còn nợ ${late.length} ngày: ${late.slice(0,5).map(p=>"ngày "+(p.d+1)).join(", ")}${late.length>5?"…":""}. Học bù trong "Toàn bộ lịch" bên dưới.</div>`:""}
-  <h2>Bài tiếp theo</h2>${card(next)}
-  ${weakList().length?`<div class="c"><b>Từ hay sai: ${weakList().length} từ</b><div class="mu">Các từ bạn bấm "Chưa nhớ" hoặc làm sai. Trả lời đúng vài lần thì tự rời danh sách.</div><div class="row" style="margin-top:8px"><button data-weakstudy>Học thẻ</button><button data-weaktest>Kiểm tra</button></div></div>`:""}
-  <p class="mu">Mỗi ngày khoảng 45–60 phút: học thẻ → kiểm tra (đổi kiểu câu hỏi trong tab Trắc nghiệm) → tập viết 5–10 chữ → đọc to câu ngữ pháp.</p>
-  <h2>Các mốc</h2><div class="c">${marks}</div><details><summary>Toàn bộ lịch</summary>${P.map(card).join("")}</details>
-  <h2>Sao lưu tiến độ</h2><div class="c"><div class="mu">Tiến độ chỉ lưu trên trình duyệt này. Muốn chuyển sang máy khác: chép mã rồi dán vào máy kia.</div><div class="row" style="margin-top:8px"><button data-backup>Chép mã sao lưu</button><span id="bk" class="mu"></span></div><textarea id="rs" rows="2" style="width:100%;margin-top:8px" placeholder="Dán mã sao lưu vào đây"></textarea><button data-restore>Khôi phục</button></div>`;
-  $("goal").value=S.goal;$("std").value=S.std;
-  $("goal").onchange=e=>{S.goal=+e.target.value;save();render()};$("std").onchange=e=>{S.std=e.target.value;save();render()};
-  $("st").onchange=e=>{if(e.target.value){S.start=e.target.value;save();render()}};$("en").onchange=e=>{if(e.target.value&&e.target.value>S.start){S.end=e.target.value;save();render()}};
- }else if(tab=="card"){
-  if(!deck){deck=shuf(lvl(lv));title="HSK"+lv;i=0}
-  const w=deck[i];
-  m.innerHTML=lvBtns()+(w?`<p class="mu">${esc(title)} · thẻ ${i+1}/${deck.length} · chạm thẻ để lật</p><div class="c fl" data-flip role="button" tabindex="0"><div class="hz">${esc(w[0])}</div>${flip?`<div>${esc(w[1])}</div><div><b>${esc(w[2])}</b></div><div class="en">${esc(w[3]||"")}</div>`:""}</div>
-  <div class="row"><button data-say="${esc(w[0])}">🔊 Nghe</button><button data-mark="0">Chưa nhớ</button><button data-mark="1">Đã nhớ ✓</button><button data-writeone="${esc(w[0])}">✍ Viết</button></div><p class="mu">Phím tắt: <kbd>Space</kbd> lật · <kbd>1</kbd> chưa nhớ · <kbd>2</kbd> đã nhớ</p>`:`<div class="c">Hết bộ thẻ. <button data-again>Học lại</button></div>`);
- }else if(tab=="quiz"){
-  const modes=`<div class="row">${Object.entries(QM).map(([k,v])=>`<button class="${S.qmode==k?"on":""}" data-qm="${k}">${v}</button>`).join("")}</div>`;
-  if(!quiz){m.innerHTML=lvBtns()+`<h2>Kiểu câu hỏi</h2>`+modes+`<div class="c"><button class="on" data-q>Làm 20 câu HSK${lv}</button></div>`;return}
-  const a=quiz.items[quiz.n];
-  if(!a){m.innerHTML=`<div class="c"><h2>${quiz.ok}/${quiz.items.length} câu đúng</h2>${quiz.wrong.length?`<div class="mu">Các từ sai đã được thêm vào "Từ hay sai".</div>`:""}${quiz.wrong.map(w=>`<div class="w"><b>${esc(w[0])}</b><div>${esc(w[1])}<br>${esc(w[2])}</div></div>`).join("")}<div class="row" style="margin-top:8px"><button data-re>Làm lại</button><button data-new>Chọn bài khác</button></div></div>`;return}
-  const mode=S.qmode,ansd=quiz.pick!==null;
-  const prompt=mode=="hv"||mode=="py"?`<div class="hz">${esc(a[0])}</div>`:mode=="vh"?`<div style="font-size:22px"><b>${esc(a[2])}</b></div>`:`<div class="hz">🔊</div><div class="mu">Nghe rồi chọn chữ đúng</div>`;
-  const label=o=>mode=="py"?esc(o):mode=="hv"?esc(o[2]):esc(o[0]);
-  const isAns=o=>o===quiz.ans;
-  m.innerHTML=`<p class="mu">${esc(quiz.t)} · ${QM[mode]} · câu ${quiz.n+1}/${quiz.items.length} · đúng ${quiz.ok}</p><div class="c q">${prompt}<button data-say="${esc(a[0])}">🔊 Nghe</button>${quiz.opts.map((o,j)=>`<button data-pick="${j}" class="o ${mode=="vh"||mode=="listen"||mode=="py"?"big":""} ${!ansd?"":isAns(o)?"g":j==quiz.pick?"b":""}">${j+1}. ${label(o)}</button>`).join("")}${ansd?`<p><b>${esc(a[0])}</b> ${esc(a[1])} — ${esc(a[2])}</p><button class="on" data-next>Câu tiếp ↵</button>`:""}</div>`;
-  if(mode=="listen"&&!ansd&&!quiz.played){quiz.played=1;say(a[0])}
- }else if(tab=="write"){
-  if(!wlist){wlist=lvl(lv);wtitle="HSK"+lv;wi=0}
-  const w=wlist[wi];
-  m.innerHTML=lvBtns()+(w?`<p class="mu">${esc(wtitle)} · từ ${wi+1}/${wlist.length}</p><div class="c" style="text-align:center"><div><b>${esc(w[1])}</b> — ${esc(w[2])} <button data-say="${esc(w[0])}">🔊</button></div><div id="hw"></div>
-  <div class="row" style="justify-content:center;margin-top:8px"><button data-anim>▶ Xem thứ tự nét</button><button data-hwquiz>✍ Tự viết</button><button data-outline>Ẩn/hiện chữ mờ</button></div><div id="hwmsg" class="mu"></div>
-  <div class="row" style="justify-content:center;margin-top:8px"><button data-wprev>← Từ trước</button><button data-wnext>Từ sau →</button></div></div>
-  <p class="mu">Bấm "Tự viết" rồi vẽ từng nét bằng ngón tay hoặc chuột. Sai 3 lần, trang sẽ gợi ý nét đúng.</p>`:`<div class="c">Hết danh sách.</div>`);
-  if(w)drawWriter(w);
- }else if(tab=="words"){
-  m.innerHTML=lvBtns()+`<p><input id="s" placeholder="Tìm chữ Hán, pinyin, nghĩa Việt/Anh…" style="width:100%" value="${esc(q)}"></p><div id="l"></div>`;
-  const norm=s=>s.normalize("NFD").replace(/[̀-ͯ\s]/g,"").replace(/đ/g,"d").toLowerCase();
-  const fill=()=>{const k=norm(q);const list=k?everything().filter(w=>norm(w.join("|")).includes(k)).slice(0,100):(title=="Từ hay sai"?weakList():lvl(lv));$("l").innerHTML=`<p class="mu">${list.length} từ</p>`+list.map(w=>`<div class="w"><b>${esc(w[0])}</b><div>${esc(w[1])}${S.known[w[0]]?" ✓":""}<br><span class="mu">${esc(w[2])}</span><br><span class="en">${esc(w[3]||"")}</span></div><button data-say="${esc(w[0])}" aria-label="Nghe">🔊</button></div>`).join("")};
-  fill();$("s").oninput=e=>{q=e.target.value;fill()};
- }else if(tab=="gram"){
-  m.innerHTML=lvBtns()+G[lv].map(g=>`<div class="c"><b>${esc(g[0])}</b><div style="font-size:20px">${esc(g[1])} <button data-say="${esc(g[1])}">🔊</button></div><div class="mu">${esc(g[2])}</div></div>`).join("")+`<p class="mu">Tóm tắt các mẫu câu thường gặp ở mỗi cấp. Xem giải thích đầy đủ ở Chinese Grammar Wiki (tab Nguồn).</p>`;
- }else{
-  m.innerHTML=`<h2>Tài liệu tham khảo</h2>`+[["https://www.chinesetest.cn","Trang thi HSK chính thức (CTI)","Đăng ký thi, đề cương và đề mẫu có audio. HSK 3.0 cấp 1–6 thi chính thức từ 13/12/2026."],["https://resources.allsetlearning.com/chinese/grammar/","Chinese Grammar Wiki (AllSet Learning)","Tài liệu ngữ pháp miễn phí được đánh giá tốt nhất, chia theo cấp (tiếng Anh)."],["https://resources.allsetlearning.com/chinese/pronunciation/","Chinese Pronunciation Wiki","Pinyin và thanh điệu."],["https://www.mdbg.net/chinese/dictionary","Từ điển MDBG","Tra từ, tách bộ thủ."],["https://www.pleco.com","Pleco","Ứng dụng từ điển miễn phí trên điện thoại."],["https://github.com/drkameleon/complete-hsk-vocabulary","complete-hsk-vocabulary","Danh sách từ HSK 2.0 và 3.0 dùng trên trang này (MIT)."],["https://github.com/ph0ngp/CVDICT","CVDICT – từ điển Trung–Việt","Nguồn nghĩa tiếng Việt, đã rút gọn và sửa tay một phần (CC BY-SA 4.0)."],["https://github.com/chanind/hanzi-writer","Hanzi Writer + hanzi-writer-data","Hoạt ảnh và chấm điểm thứ tự nét (dữ liệu nét theo giấy phép Arphic Public License)."]].map(r=>`<div class="c"><a href="${r[0]}">${r[1]}</a><div class="mu">${r[2]}</div></div>`).join("")+`<p class="mu">Nghĩa tiếng Việt được ghép tự động từ từ điển rồi sửa tay khoảng 250 từ hay gặp. Mỗi từ có thêm nghĩa tiếng Anh (chữ nghiêng) để đối chiếu; khi hai nghĩa vênh nhau, tin nghĩa tiếng Anh. Phát âm dùng giọng tiếng Trung có sẵn trên máy bạn.</p>`;
- }
-}
-const SD={};let writer=null,outline=true;
-function loadStrokes(l){return SD[l]||(SD[l]=fetch("strokes"+l+".json").then(r=>r.json()))}
-function drawWriter(w){
- const el=$("hw");writer=null;
- if(!window.HanziWriter){el.innerHTML='<p class="mu">Không tải được phần tập viết. Hãy tải lại trang.</p>';return}
- const l=levelOf(w[0]),chars=[...w[0]];const size=Math.min(150,Math.floor((Math.min(innerWidth,680)-60)/chars.length));
- el.innerHTML=chars.map((c,k)=>`<div class="box" id="hb${k}" style="width:${size}px;height:${size}px"></div>`).join("");
- writer=chars.map((c,k)=>HanziWriter.create("hb"+k,c,{width:size,height:size,padding:6,showOutline:outline,strokeColor:getComputedStyle(document.body).color,radicalColor:"#b3261e",strokeAnimationSpeed:1.2,delayBetweenStrokes:150,
-  charDataLoader:(ch,ok,err)=>{loadStrokes(l).then(d=>d[ch]?ok(d[ch]):err()).catch(err)}}));
-}
-async function animateAll(){if(!writer)return;for(const x of writer){await new Promise(r=>x.animateCharacter({onComplete:r}))}}
-function quizAll(k=0){if(!writer||!writer[k])return;$("hwmsg").textContent=writer.length>1?`Viết chữ ${k+1}/${writer.length}`:"Hãy viết từng nét";
- writer[k].quiz({showHintAfterMisses:3,onComplete:s=>{if(k+1<writer.length)quizAll(k+1);else $("hwmsg").textContent=`Xong! Sai ${s.totalMistakes} nét ở chữ cuối.`}})}
-function key(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
- if(tab=="card"&&deck&&deck[i]){if(e.key==" "||e.key=="Enter"){e.preventDefault();$("m").querySelector("[data-flip]").click()}else if(e.key=="1")$("m").querySelector('[data-mark="0"]').click();else if(e.key=="2")$("m").querySelector('[data-mark="1"]').click()}
- if(tab=="quiz"&&quiz){const b=$("m").querySelector(e.key=="Enter"?"[data-next]":`[data-pick="${+e.key-1}"]`);if(b){e.preventDefault();b.click()}}}
-document.addEventListener("keydown",key);
-document.addEventListener("click",e=>{
- const t=e.target.closest("button,[data-flip]");if(!t||!W)return;const d=t.dataset;
- if(d.say)return say(d.say);
- if(d.tab){tab=d.tab}
- else if(d.lv){lv=+d.lv;deck=null;quiz=null;q="";wlist=null;title=""}
- else if("weakdeck"in d){const L=weakList();title="Từ hay sai";if(tab=="card")deck=shuf(L),i=0;else if(tab=="quiz")return startQuiz(L,title);else if(tab=="write")wlist=L,wtitle=title,wi=0}
- else if("flip"in d){flip=!flip;if(flip)say(deck[i][0])}
- else if(d.mark){const h=deck[i][0];if(d.mark=="1"){S.known[h]=1;good(h)}else{bad(h);deck.push(deck[i])}save();i++;flip=false}
- else if("again"in d){deck=shuf(deck);i=0;flip=false}
- else if(d.study){const p=plan()[+d.study];return start(p.k=="new"?withWeak(p.list):p.list,"Ngày "+(p.d+1))}
- else if(d.test){const p=plan()[+d.test];return startQuiz(p.list,"Ngày "+(p.d+1))}
- else if(d.wday){const p=plan()[+d.wday];wlist=p.list;wtitle="Ngày "+(p.d+1);wi=0;tab="write"}
- else if(d.writeone){wlist=deck;wi=i;wtitle=title;tab="write"}
- else if("weakstudy"in d)return start(weakList(),"Từ hay sai");
- else if("weaktest"in d)return startQuiz(weakList(),"Từ hay sai");
- else if(d.done){S.done[d.done]=!S.done[d.done];save()}
- else if(d.qm){S.qmode=d.qm;save()}
- else if(d.pick){if(quiz.pick!==null)return;quiz.pick=+d.pick;const a=quiz.items[quiz.n];if(quiz.opts[quiz.pick]===quiz.ans){quiz.ok++;good(a[0])}else{quiz.wrong.push(a);bad(a[0])}save();say(a[0])}
- else if("next"in d){quiz.n++;quiz.played=0;makeOpts()}
- else if("q"in d)return startQuiz(lvl(lv),"HSK"+lv);
- else if("re"in d)return startQuiz(quiz.list,quiz.t);
- else if("new"in d)quiz=null;
- else if("anim"in d)return animateAll();
- else if("hwquiz"in d)return quizAll();
- else if("outline"in d){outline=!outline;(writer||[]).forEach(x=>outline?x.showOutline():x.hideOutline());return}
- else if("wprev"in d){wi=Math.max(0,wi-1)}
- else if("wnext"in d){wi=Math.min(wlist.length-1,wi+1)}
- else if("backup"in d){const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));navigator.clipboard.writeText(code).then(()=>$("bk").textContent="Đã chép mã.",()=>{$("rs").value=code;$("bk").textContent="Không chép tự động được, hãy chép mã trong ô bên dưới."});return}
- else if("restore"in d){try{const o=JSON.parse(decodeURIComponent(escape(atob($("rs").value.trim()))));if(!o.done)throw 0;S=Object.assign(S,o);save()}catch(x){$("bk").textContent="Mã không hợp lệ.";return}}
- else return;
- render();
-});
-
-fetch("words.json").then(r=>r.json()).then(j=>{W=j;render()}).catch(()=>{$("m").textContent="Không tải được từ vựng, hãy tải lại trang."});
-try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
-</script></body></html>
+<script src="app.js"></script>
+</body>
+</html>
