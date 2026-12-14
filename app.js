@@ -18,7 +18,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, dgoal: 50, tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, dgoal: 50, cc: "zh", tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine", "gsrs", "mywords", "memo"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
@@ -943,6 +943,7 @@ function plView(lv) {
 }
 
 /* ---------- Phim, nhạc, luyện nghe ---------- */
+// Phần tử thứ 4: phụ đề YouTube có sẵn (kiểm 14/12/2026). Video không có phụ đề thì nút bật tắt không có tác dụng.
 // Video của kênh chính thức, phát bằng trình nhúng của YouTube. Mã video đã kiểm là cho phép nhúng (13/12/2026).
 const MEDIA = [
   ["Hoạt hình & phim", [
@@ -950,13 +951,13 @@ const MEDIA = [
     ["qgpFNSgoMJk", "Heo Peppa: tuyển tập 1 tiếng", "HSK1–2"],
     ["E3fs9Q4ppfk", "Đồ Đồ tai to, tập 1 (大耳朵图图)", "HSK2–3 · 12 phút"],
     ["lt5MFGQpTv8", "Đồ Đồ tai to: Cả nhà ăn buffet", "HSK2–3 · 12 phút"],
-    ["kqxzTZ6Jp-M", "Lấy danh nghĩa người nhà, tập 1 (以家人之名)", "HSK4 · 44 phút"]
+    ["kqxzTZ6Jp-M", "Lấy danh nghĩa người nhà, tập 1 (以家人之名)", "HSK4 · 44 phút", "vi"]
   ]],
   ["Nhạc", [
     ["IgvDMB5fR-8", "月亮代表我的心 · Đặng Lệ Quân", "Chậm, từ đơn giản"],
     ["5eF8oOWtsk4", "甜蜜蜜 · Đặng Lệ Quân", "Giai điệu quen"],
-    ["6lbPgfKK7m4", "朋友 · Châu Hoa Kiện", "Tình bạn"],
-    ["bBcp_ljCBGU", "童话 · Quang Lương", "Đồng thoại"],
+    ["6lbPgfKK7m4", "朋友 · Châu Hoa Kiện", "Tình bạn", "zh,vi"],
+    ["bBcp_ljCBGU", "童话 · Quang Lương", "Đồng thoại", "zh,vi"],
     ["YD9r_tTtlaA", "小幸运 · Điền Phức Chân", "Chút may mắn"],
     ["sHD_z90ZKV0", "稻香 · Châu Kiệt Luân", "Nhanh, khó hơn"]
   ]],
@@ -968,7 +969,7 @@ const MEDIA = [
   ]]
 ];
 const ytId = t => { const m = String(t).trim().match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || String(t).trim().match(/^([\w-]{11})$/); return m ? m[1] : ""; };
-const player = id => id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&cc_load_policy=1" title="Trình phát video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '<p class="mu">Chọn một video bên dưới để xem ngay tại đây.</p>';
+const player = id => id ? `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&${S.cc === "off" ? "cc_load_policy=0" : "cc_load_policy=1&cc_lang_pref=" + (S.cc === "vi" ? "vi" : "zh")}" title="Trình phát video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '<p class="mu">Chọn một video bên dưới để xem ngay tại đây.</p>';
 const bare = t => String(t).normalize("NFD").replace(/[\u0300-\u036f\s]/g, "").toLowerCase();
 function findWords(q) {
   const k = bare(q); if (!k) return "";
@@ -977,10 +978,13 @@ function findWords(q) {
   return hit.slice(0, 8).map(w => `<div class="wr"><div class="m"><div class="hz">${esc(w[0])}</div><div>${pyHTML(w[1])} · ${esc(w[2])}</div></div>${sayBtn(w[0])}<button class="btn ${S.weak[w[0]] ? "good" : "ghost"}" data-act="addw" data-v="${esc(w[0])}">${S.weak[w[0]] ? "✓ Đang ôn" : "+ Ôn"}</button></div>`).join("") || '<p class="mu">Không thấy trong danh sách HSK1–4.</p>';
 }
 function mediaView() {
-  return `<div id="player">${player(V.yt)}</div>
+  const cur = MEDIA.reduce((a, g) => a.concat(g[1]), []).filter(r => r[0] === V.yt)[0];
+  return `<div class="seg cc">${[["zh", "Phụ đề Trung"], ["vi", "Phụ đề Việt"], ["off", "Tắt phụ đề"]].map(t => `<button class="${(S.cc || "zh") === t[0] ? "on" : ""}" data-act="cc" data-v="${t[0]}">${t[1]}</button>`).join("")}</div>
+  ${V.yt && cur && !cur[3] ? `<p class="mu" style="font-size:14px;margin:0 0 8px">Video này không có phụ đề trên YouTube, nút trên không có tác dụng. Một số video có sẵn chữ trong hình.</p>` : ""}
+  <div id="player">${player(V.yt)}</div>
   <section class="card"><h3>Nghe được từ nào, ghi từ đó</h3><p class="mu" style="margin:6px 0 10px">Gặp từ lạ thì tạm dừng video, gõ chữ Hán, pinyin (không cần dấu) hoặc nghĩa rồi bấm “+ Ôn”.</p>
     <input type="text" id="fq" aria-label="Tìm từ vừa nghe" placeholder="Ví dụ: pengyou, 朋友, bạn bè" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(V.fq || "")}"><div id="fl">${findWords(V.fq || "")}</div></section>` +
-    MEDIA.map(g => `<h3 class="src-h">${g[0]}</h3><div class="vids">` + g[1].map(r => `<button class="vid" data-act="play" data-v="${r[0]}"><img src="https://i.ytimg.com/vi/${r[0]}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></button>`).join("") + "</div>").join("") +
+    MEDIA.map(g => `<h3 class="src-h">${g[0]}</h3><div class="vids">` + g[1].map(r => `<button class="vid" data-act="play" data-v="${r[0]}"><img src="https://i.ytimg.com/vi/${r[0]}/mqdefault.jpg" alt="" loading="lazy"><b>${esc(r[1])}</b><small>${esc(r[2])}${r[3] ? " · CC " + r[3].split(",").map(l => l === "zh" ? "Trung" : "Việt").join(", ") : ""}</small></button>`).join("") + "</div>").join("") +
     `<section class="card"><h3>Muốn xem video khác?</h3><p class="mu" style="margin:6px 0 10px">Dán liên kết YouTube vào đây, video sẽ phát ngay trong app.</p><input type="text" id="yl" aria-label="Liên kết YouTube" placeholder="https://youtu.be/..."><div class="ln-b"><button class="btn primary" data-act="playlink">Phát</button></div></section>
     <p class="mu" style="font-size:14px">Video thuộc các kênh đăng chúng và phát qua YouTube, cần có mạng, có thể có quảng cáo.</p>`;
 }
@@ -1356,7 +1360,8 @@ const ACT = {
   xsubmit: () => { const E = V.ex; if (E.arm !== "s" && !E.secs[E.s].qs.every(answered)) { E.arm = "s"; return render(); } nextSection(); },
   xquit: () => { if (V.ex.arm !== "q") { V.ex.arm = "q"; return render(); } V.ex = null; try { speechSynthesis.cancel(); } catch (e) {} render(); },
   xclose: () => { V.ex = null; render(); window.scrollTo(0, 0); },
-  play: v => { V.yt = v; $("#player").innerHTML = player(v); $("#player").scrollIntoView(); },
+  play: v => { V.yt = v; render(); $("#player").scrollIntoView(); },
+  cc: v => { S.cc = v; save(); render(); },
   playlink: () => { const id = ytId($("#yl").value); if (!id) return toast("Chưa nhận ra liên kết YouTube"); ACT.play(id); },
   addw: v => { if (!S.weak[v]) { markBad(v); save(); toast("Đã thêm " + v + " vào danh sách ôn"); } $("#fl").innerHTML = findWords(V.fq || ""); },
   les: v => { V.les = +v < 0 ? null : +v; V.lesLv = V.src === "weak" ? 1 : V.lv; V.rq = {}; V.tok = null; V.vi = false; const x = V.les === null ? null : RD[V.lesLv][V.les]; V.ord = x ? x.q.map(q => shuf(q[1].map((o, j) => j))) : []; try { speechSynthesis.cancel(); } catch (e) {} render(); window.scrollTo(0, 0); },
