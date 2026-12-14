@@ -94,8 +94,10 @@ function schedule(h, ok) {
 }
 // Từ đã thuộc từ trước khi có lịch ôn (chưa có S.srs) cũng tính là đến hạn.
 const dueList = () => { const t = today(), seen = {}; return everything().filter(w => { const h = w[0], c = S.srs[h]; if (seen[h]) return false; seen[h] = 1; return c ? c[1] <= t : !!S.known[h]; }).sort((a, b) => (S.srs[a[0]] || ["", ""])[1].localeCompare((S.srs[b[0]] || ["", ""])[1])); };
-const markBad = h => { S.weak[h] = (S.weak[h] || 0) + 1; delete S.known[h]; schedule(h, false); };
-const markGood = h => { if (S.weak[h]) { S.weak[h]--; if (!S.weak[h]) delete S.weak[h]; } schedule(h, true); };
+// Nhật ký theo ngày: h = từ (1 nhớ, 0 còn sai, tính lần sau cùng), wr = chữ đã viết, r = bài đọc và điểm.
+function note(k, key, v) { const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }); (L[k] || (L[k] = {}))[key] = v; }
+const markBad = h => { S.weak[h] = (S.weak[h] || 0) + 1; delete S.known[h]; schedule(h, false); note("h", h, 0); };
+const markGood = h => { if (S.weak[h]) { S.weak[h]--; if (!S.weak[h]) delete S.weak[h]; } schedule(h, true); note("h", h, 1); };
 function logAct(k, n) { const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }); L[k] = (L[k] || 0) + (n == null ? 1 : n); }
 function streak() {
   const has = d => { const L = S.log[iso(d)]; return L && (L.c || L.q || L.w); };
@@ -205,6 +207,25 @@ function todayCard(P) {
     <p class="mu" style="margin:8px 0 0;font-size:14px">${S.xp ? "⭐ " + S.xp + " điểm. " : ""}${run ? "Chuỗi " + run + " ngày. " : "Học hôm nay để bắt đầu chuỗi ngày. "}<button class="linklike" data-act="phone">Học trên điện thoại hoặc máy khác?</button></p>
   </section>`;
 }
+function diaryCard() {
+  const t = today(), d = V.hday || t, L = S.log[d] || {}, date = parse(d), h = L.h || {};
+  const words = v => Object.keys(h).filter(k => h[k] === v).map(byH).filter(Boolean);
+  const group = (name, list) => list.length ? `<div class="info"><b>${name} (${list.length})</b><div class="dchips">${list.map(w => `<button class="tok" data-act="say" data-t="${esc(w[0])}"><span class="hz">${esc(w[0])}</span> <small>${esc(w[2])}</small></button>`).join("")}</div><details><summary>Xem pinyin, Hán Việt</summary>${list.map(wordRow).join("")}</details></div>` : "";
+  const st = S.steps[d] || {}, done = [["c", "học từ"], ["t", "kiểm tra"], ["w", "tập viết"]].filter(x => st[x[0]]).map(x => x[1]);
+  const wr = Object.keys(L.wr || {}), rd = Object.keys(L.r || {});
+  const tests = (S.exams || []).filter(x => x.d === d).map(x => `<div>Thi thử HSK${+x.lv}: <b>${+x.total}/${+x.max}</b> ${x.pass ? "✓ Đạt" : "✗ Chưa đạt"}</div>`)
+    .concat((S.assess || []).filter(x => x.d === d).map(x => `<div>Đã làm bài đánh giá năng lực HSK${+x.lv}</div>`)).join("");
+  const any = L.c || L.q || L.w || rd.length || tests || done.length;
+  return `<section class="card diary"><div class="dnav"><button class="icon-btn" data-act="hday" data-v="-1" aria-label="Ngày trước">‹</button><h3>Đã học ${d === t ? "hôm nay" : "ngày " + date.getDate() + "/" + (date.getMonth() + 1)}</h3><button class="icon-btn" data-act="hday" data-v="1" aria-label="Ngày sau"${d >= t ? " disabled" : ""}>›</button></div>
+  ${any ? `<div class="parts"><div><b>${Object.keys(h).length || "–"}</b><small>từ đã đụng tới</small></div><div><b>${L.q ? (L.ok || 0) + "/" + L.q : "–"}</b><small>câu đúng</small></div><div><b>${L.w || "–"}</b><small>chữ đã viết</small></div></div>
+  ${done.length ? `<p class="mu">Xong bước: ${done.join(", ")}.</p>` : ""}
+  ${group("Đã nhớ", words(1))}${group("Còn sai, cần ôn", words(0))}
+  ${wr.length ? `<div class="info"><b>Đã tập viết</b><div class="hz">${wr.map(esc).join("　")}</div></div>` : ""}
+  ${rd.length ? `<div class="info"><b>Bài đọc đã làm</b>${rd.map(k => `<div>${esc(k)}: ${esc(L.r[k])}</div>`).join("")}</div>` : ""}
+  ${tests ? `<div class="info"><b>Kiểm tra lớn</b>${tests}</div>` : ""}
+  ${!L.h && (L.c || L.q) ? '<p class="mu" style="font-size:13px">Ngày này chỉ còn số lượt, danh sách từ được ghi từ bản cập nhật mới.</p>' : ""}`
+  : `<p class="mu">${d > t ? "Chưa tới ngày này." : "Ngày này chưa học gì."}</p>`}</section>`;
+}
 function viewPlan() {
   const P = plan(), t = today(), N = P.length;
   const ti = P.findIndex(p => iso(p.date) === t);
@@ -259,7 +280,7 @@ function viewPlan() {
     <textarea id="rs" rows="2" placeholder="Dán mã sao lưu vào đây"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="restore">Khôi phục</button><button class="btn ghost danger" data-act="reset">${V.resetArm ? "Bấm lần nữa để xóa hết" : "Xóa toàn bộ tiến độ"}</button></div></details>`;
 
-  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${stats}${mile}${set}</div></div>`;
+  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${diaryCard()}${stats}${mile}${set}</div></div>`;
 }
 function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
@@ -655,7 +676,7 @@ function quizAll(k, miss) {
     miss += s.totalMistakes;
     if (k + 1 < writer.length) return quizAll(k + 1, miss);
     $("#hwmsg").textContent = miss ? `Xong! Sai ${miss} nét.` : "Hoàn hảo! Không sai nét nào.";
-    if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); save(); }
+    if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); note("wr", w[0], 1); save(); }
     if ($("#wpos") && V.wl[V.wi] === w) $("#wpos").textContent = wPos(w);
     if (V.wDay && V.wl.filter(wrote).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
   } });
@@ -1137,7 +1158,7 @@ const ACT = {
   rq: v => {
     const p = v.split("-").map(Number), x = RD[V.lesLv][V.les]; if (V.rq[p[0]] !== undefined) return;
     V.rq[p[0]] = p[1];
-    if (Object.keys(V.rq).length === x.q.length) { S.read[V.lesLv + ":" + x.t] = x.q.filter((q, i) => V.rq[i] === 0).length + "/" + x.q.length; save(); }
+    if (Object.keys(V.rq).length === x.q.length) { S.read[V.lesLv + ":" + x.t] = x.q.filter((q, i) => V.rq[i] === 0).length + "/" + x.q.length; note("r", x.t, S.read[V.lesLv + ":" + x.t]); save(); }
     render();
   },
   gx: v => { const p = v.split(":"); if (V.gx[p[0]] !== undefined) return; V.gx[p[0]] = +p[1]; render(); },
@@ -1165,7 +1186,8 @@ const ACT = {
   },
   again: () => { V.deck = shuf(V.deck.filter((w, k, a) => a.indexOf(w) === k)); V.i = 0; V.sk = V.su = 0; render(); },
   deckall: () => { V.deck = shuf(V.full); V.i = 0; V.sk = V.su = 0; render(); },
-  sel: v => { V.sel = +v; render(); },
+  sel: v => { V.sel = +v; V.hday = iso(plan()[+v].date); render(); },
+  hday: v => { const d = parse(V.hday || today()); d.setDate(d.getDate() + +v); V.hday = iso(d) > today() ? today() : iso(d); render(); },
   study: v => { const p = plan()[+v]; startDeck(p.k === "new" ? withWeak(p.list) : p.list, "Ngày " + (p.d + 1), iso(p.date), p.d, p.k === "new"); },
   test: v => { const p = plan()[+v]; startQuiz(p.list, "Ngày " + (p.d + 1), iso(p.date), p.d); },
   wday: v => { const p = plan()[+v]; V.wl = p.list; V.wTitle = "Ngày " + (p.d + 1); V.wDay = iso(p.date); V.wi = 0; go("write"); },

@@ -50,11 +50,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   #nav a{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:10px 12px;border-radius:12px}
   #nav a:hover{background:var(--bg2)}
   #nav a.on{background:var(--acs)}
-  .main{margin-left:240px;padding:0 44px 56px;max-width:none}
+  .main{margin-left:240px;padding:0 44px 56px;padding-left:max(44px,calc((100vw - 1340px)/2));padding-right:max(44px,calc((100vw - 1340px)/2));max-width:none}
   #m,.top,.banner{max-width:1040px}
   .top{padding-top:24px;padding-bottom:16px}
   .m-only{display:none!important}
-  .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
   .words{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px}
 }
 @media (max-width:959px){.d-only{display:none!important}}
@@ -319,3 +319,6 @@ button.les{display:flex;flex-direction:column;align-items:flex-start;gap:4px;wid
 .ex-in{width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:10px;border-radius:12px;border:1.5px solid var(--ln);background:var(--card);color:inherit}
 .ex-wrong{border-top:1px solid var(--ln);padding:10px 0}.ex-wrong .no{color:var(--bad)}.ex-wrong .ok{color:var(--ok)}
 .ex-pass .tok,.sent .tok,.ex-chips .tok{margin:0;text-decoration:underline dotted;text-underline-offset:4px}.ex-tools{margin-top:12px}.look{margin-top:10px}.fb .sent{margin:6px 0}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:8px}.dnav h3{margin:0}.dnav button:disabled{opacity:.3}.dchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.dchips .tok{margin:0;border:1px solid var(--ln);padding:4px 8px}.dchips .hz{font-size:20px}
+.diary .parts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dchips{max-height:168px;overflow:auto}
