@@ -15,12 +15,13 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `grammar.json` phần tử thứ 4 của mỗi điểm: `{ g: giải thích, v: [[ví dụ, nghĩa]], l: lỗi hay sai, b: [[câu có ___, nghĩa, [đúng, sai, sai]]] }`.
 - `radicals.json`: bộ thủ từng chữ `{ n: { bộ: [tên Hán Việt, nghĩa] }, c: { chữ: bộ } }`, lấy từ Make Me a Hanzi (LGPL).
 - `examples.json`: câu ví dụ cho từng từ `{ chữ: [câu tiếng Trung, nghĩa Việt] }`.
+- `extra.json`: bài luyện thêm `{ confuse: [{ t, g, q: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]] }], measure: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]], pic: { từ: emoji }, essay: [{ lv, p, w: [từ phải dùng], n: số chữ, s: bài mẫu, v: nghĩa }] }`. Đáp án nhiễu không được làm câu vẫn đúng.
 - `hanviet.json`: âm Hán Việt. Khóa là một chữ (`"行": "hành"`), chữ kèm pinyin cho âm khác (`"行 háng": "hàng"`), hoặc cả từ khi ghép chữ ra sai (`"面包": "miến bao"`). Sửa thẳng vào file.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**
 
 ## Quy tắc
-- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. Bài thi/luyện đang làm dở cất ở khóa riêng `hsk14_ex`. `log` là nhật ký theo ngày `{ c, q, ok, w, h: { chữ: 1|0 }, wr: { chữ: 1 }, r: { bài: điểm } }`. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`. `exams` là lịch sử đề thi thử (cấu trúc đề nằm ở `EXAM` trong app.js). `assess` là lịch sử đánh giá năng lực: `[{ d, lv, std, s: [[đúng, tổng] theo thứ tự SKILLS trong app.js] }]`.
+- Tiến độ học lưu trong `localStorage` dưới key `hsk14`. Không đổi key và không xóa trường cũ, nếu không người dùng sẽ mất tiến độ. Bài thi/luyện đang làm dở cất ở khóa riêng `hsk14_ex`. `log` là nhật ký theo ngày `{ c, q, ok, w, h: { chữ: 1|0 }, wr: { chữ: 1 }, r: { bài: điểm } }`. `gsrs` là lịch ôn ngữ pháp `{ "cấp:số": [bậc, ngày] }`, `wrongq` là sổ câu sai `[[khóa, câu]]`, `mywords` là sổ từ riêng `{ chữ: [pinyin, nghĩa] }`, `memo` là mẹo nhớ `{ chữ: chữ viết }`, `dgoal` là mục tiêu điểm mỗi ngày, `log[ngày].xp` là điểm của ngày. `srs` là lịch ôn ngắt quãng: `{ chữ: [bậc, ngày cần ôn] }`. `exams` là lịch sử đề thi thử (cấu trúc đề nằm ở `EXAM` trong app.js). `assess` là lịch sử đánh giá năng lực: `[{ d, lv, std, s: [[đúng, tổng] theo thứ tự SKILLS trong app.js] }]`.
 - Giữ code chạy được trên Safari iOS cũ, từ khoảng iOS 13: không dùng `?.`, `??` hay cú pháp quá mới.
 - Thư viện ngoài chỉ có hanzi-writer từ jsdelivr và font Google. Ngoài hai thứ đó (và trình nhúng video YouTube trong tab Đọc, người dùng yêu cầu) không thêm phụ thuộc, không thêm bước build.
 - Trước khi kết thúc, kiểm tra trang ở khổ điện thoại (khoảng 390px) và máy tính (khoảng 1280px).
