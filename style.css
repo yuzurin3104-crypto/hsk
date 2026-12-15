@@ -333,3 +333,6 @@ textarea.ex-in{resize:vertical;font-size:22px}.ex-in.essay{font-size:19px;text-a
 .badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.bdg{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:var(--bg2);text-align:center;filter:grayscale(1);opacity:.45}.bdg.on{filter:none;opacity:1;background:var(--golds)}.bdg span{font-size:24px}.bdg small{font-size:11px;line-height:1.2}
 .chart{margin:0 0 14px}.chart svg{display:block;width:100%;height:70px;margin-top:4px}.chart rect{fill:var(--ac);opacity:.65}.chart rect.ok{fill:var(--ok);opacity:1}.chart .goal{stroke:var(--mu);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}.chart-x{display:flex;justify-content:space-between;color:var(--mu)}
 .ready{margin:8px 0 12px}.ready .bar{margin:6px 0}
+/* hình minh họa */
+.wpic{display:block;font-size:56px;line-height:1.1;margin:2px 0 6px}
+.wemo{font-size:26px;line-height:1;flex:none;margin-right:6px}.look .wemo,#pop .wemo{font-size:20px}

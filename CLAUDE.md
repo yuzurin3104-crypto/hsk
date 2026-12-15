@@ -15,7 +15,7 @@ Người dùng là người Việt, đang học từ HSK1–3 để lên HSK4. M
 - `grammar.json` phần tử thứ 4 của mỗi điểm: `{ g: giải thích, v: [[ví dụ, nghĩa]], l: lỗi hay sai, b: [[câu có ___, nghĩa, [đúng, sai, sai]]] }`.
 - `radicals.json`: bộ thủ từng chữ `{ n: { bộ: [tên Hán Việt, nghĩa] }, c: { chữ: bộ } }`, lấy từ Make Me a Hanzi (LGPL).
 - `examples.json`: câu ví dụ cho từng từ `{ chữ: [câu tiếng Trung, nghĩa Việt] }`.
-- `extra.json`: bài luyện thêm `{ confuse: [{ t, g, q: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]] }], measure: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]], pic: { từ: emoji }, essay: [{ lv, p, w: [từ phải dùng], n: số chữ, s: bài mẫu, v: nghĩa }] }`. Đáp án nhiễu không được làm câu vẫn đúng.
+- `extra.json`: bài luyện thêm `{ confuse: [{ t, g, q: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]] }], measure: [[câu có ＿＿, nghĩa, đáp án, [sai], lý do]], pic: { từ: emoji } (không trùng, dùng cho câu hỏi tranh), essay: [{ lv, p, w: [từ phải dùng], n: số chữ, s: bài mẫu, v: nghĩa }], ill: { từ: emoji } (hình minh họa cho thẻ và danh sách, được trùng) }`. Emoji chỉ dùng loại từ Emoji 11 (2018) trở về trước để máy cũ hiện được. Đáp án nhiễu không được làm câu vẫn đúng.
 - `hanviet.json`: âm Hán Việt. Khóa là một chữ (`"行": "hành"`), chữ kèm pinyin cho âm khác (`"行 háng": "hàng"`), hoặc cả từ khi ghép chữ ra sai (`"面包": "miến bao"`). Sửa thẳng vào file.
 - `strokes1-4.json`: dữ liệu nét chữ của hanzi-writer, tách theo cấp và chỉ tải khi mở màn Tập viết.
 - `sw.js`, `manifest.json`, `icon*.png`: dùng để cài trang như một app (PWA). **Mỗi lần sửa file trang, tăng số phiên bản `C` trong `sw.js`.**

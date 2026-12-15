@@ -45,7 +45,10 @@ const TABS = [["plan", "Lộ trình", "cal"], ["flashcard", "Thẻ từ", "cards
 const TITLE = { plan: "Lộ trình", flashcard: "Thẻ từ", quiz: "Kiểm tra", write: "Tập viết", words: "Từ vựng", read: "Đọc & nghe", grammar: "Ngữ pháp", sources: "Nguồn tham khảo" };
 
 /* ---------- Dữ liệu ---------- */
-let XT = { confuse: [], measure: [], pic: {}, essay: [] };
+let XT = { confuse: [], measure: [], pic: {}, essay: [], ill: {} };
+// Hình minh họa: emoji của câu hỏi tranh, rồi tới bảng minh họa. Từ trừu tượng không có hình.
+const picOf = h => XT.pic[h] || XT.ill[h] || "";
+const picTag = (h, cls) => picOf(h) ? `<span class="${cls || "wemo"}" aria-hidden="true">${picOf(h)}</span>` : "";
 let W = null, G = null, ST = null, RD = {}, RAD = { n: {}, c: {}, d: {} }, EX = {}, HV = {}, tab = "plan", EV = null, BYH = null;
 // words.json: { n: [HSK1..4], o: [HSK1..4] }, mỗi từ = [chữ Hán, pinyin, nghĩa Việt, nghĩa Anh]
 const lvl = n => W[S.std][n - 1];
@@ -320,7 +323,7 @@ function viewCard() {
   return lvBar() + `<button class="btn primary go3" data-act="lessonlv" style="margin:0 0 12px">🐼 Học từ mới theo bài (5 từ)</button><div class="deck-h"><span>${esc(V.dTitle)}</span><span>${V.i + 1} / ${n}</span></div><div class="bar"><i style="width:${(V.i / n * 100).toFixed(1)}%"></i></div>
   <div class="flip" data-act="flip" role="button" tabindex="0" aria-label="Lật thẻ"><div class="fi">
     <div class="face front"><div class="hz xl">${esc(w[0])}</div><div class="hint">Chạm để lật</div></div>
-    <div class="face back"><div class="hz lg">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div>${hvLine(w)}${radLine(w)}<div class="en">${esc(w[3] || "")}</div></div>
+    <div class="face back">${picTag(w[0], "wpic")}<div class="hz lg">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div>${hvLine(w)}${radLine(w)}<div class="en">${esc(w[3] || "")}</div></div>
   </div></div>
   <div class="acts">${sayBtn(w[0])}<button class="btn bad" data-act="mark" data-v="0">Chưa nhớ</button><button class="btn good" data-act="mark" data-v="1">Đã nhớ ✓</button><button class="icon-btn" data-act="writeone" aria-label="Tập viết từ này">${ICON.pen2}</button></div>
   ${sentenceBox(w)}
@@ -575,7 +578,7 @@ const toks = text => cut(text).map(lk).join("");
 function lookBox() {
   const t = V.look; if (!t) return "";
   const w = byH(t), hv = w ? hvOf(w) : Array.from(t).map(c => HV[c] || "").join(" ").trim();
-  return `<div class="info look" role="status"><div><span class="hz">${esc(t)}</span> ${w ? pyHTML(w[1]) + " · " + esc(w[2]) : "chưa có trong kho HSK1–4"}</div>${hv ? `<div class="hv">Hán Việt: <b>${esc(hv)}</b></div>` : ""}${w ? radLine(w) : ""}<div class="ln-b">${sayBtn(t)}${w ? (S.weak[t] ? '<span class="mu">Đã có trong danh sách ôn</span>' : `<button class="btn ghost" data-act="xadd" data-v="${esc(t)}">+ Ôn từ này</button>`) : `<button class="btn ghost" data-act="myadd" data-v="${esc(t)}">+ Sổ từ riêng</button>`}</div>${memoLine(t)}</div>`;
+  return `<div class="info look" role="status"><div>${picTag(t)}<span class="hz">${esc(t)}</span> ${w ? pyHTML(w[1]) + " · " + esc(w[2]) : "chưa có trong kho HSK1–4"}</div>${hv ? `<div class="hv">Hán Việt: <b>${esc(hv)}</b></div>` : ""}${w ? radLine(w) : ""}<div class="ln-b">${sayBtn(t)}${w ? (S.weak[t] ? '<span class="mu">Đã có trong danh sách ôn</span>' : `<button class="btn ghost" data-act="xadd" data-v="${esc(t)}">+ Ôn từ này</button>`) : `<button class="btn ghost" data-act="myadd" data-v="${esc(t)}">+ Sổ từ riêng</button>`}</div>${memoLine(t)}</div>`;
 }
 function hint(q) {
   if (q.k === "order") { placeNext(q, q.x); return; }
@@ -756,7 +759,7 @@ const partName = p => RAD.n[p] ? p + " " + RAD.n[p][0] + " (" + RAD.n[p][1] + ")
 function introBody(w) {
   const chars = Array.from(w[0]), parts = chars.map(c => RAD.d[c] ? `<div><span class="hz">${esc(c)}</span> = ${Array.from(RAD.d[c]).map(p => `<span class="part">${esc(partName(p))}</span>`).join(" + ")}</div>` : "").join("");
   const seen = {}, kin = everything().filter(x => x[0] !== w[0] && !seen[x[0]] && chars.some(c => x[0].indexOf(c) >= 0) && (seen[x[0]] = 1)).slice(0, 3), ex = EX[w[0]];
-  return `<div class="center"><span class="tag">Từ mới</span><div class="hz xl">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div>${hvLine(w)}${memoLine(w[0])}<div class="ln-b" style="justify-content:center">${sayBtn(w[0])}${micBtn(w[0])}</div></div>
+  return `<div class="center"><span class="tag">Từ mới</span>${picTag(w[0], "wpic")}<div class="hz xl">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div>${hvLine(w)}${memoLine(w[0])}<div class="ln-b" style="justify-content:center">${sayBtn(w[0])}${micBtn(w[0])}</div></div>
   <div class="strokes">${chars.map((c, k) => `<div class="box" id="lw${k}"></div>`).join("")}</div><div class="center"><button class="linklike" data-act="lstroke">Xem lại cách viết</button></div>
   ${parts ? `<div class="info"><b>Ghép chữ để nhớ</b>${parts}</div>` : ""}${radLine(w)}
   ${ex ? `<div class="info"><b>Trong câu</b><div class="hz">${esc(ex[0])}</div><div class="mu">${esc(ex[1])}</div><div class="ln-b">${sayBtn(ex[0])}${micBtn(ex[0])}</div></div>` : ""}
@@ -819,7 +822,7 @@ function hvOf(w) {
   return out.every(Boolean) ? out.join(" ") : "";
 }
 const hvLine = w => { const v = hvOf(w); return v ? `<div class="hv">Hán Việt: <b>${esc(v)}</b></div>` : ""; };
-const wordRow = w => `<div class="wr"><span class="hz">${hzHTML(w[0], w[1])}</span><div class="m"><div class="p">${pyHTML(w[1])}${S.known[w[0]] ? '<span class="badge k">đã thuộc</span>' : ""}${S.weak[w[0]] ? '<span class="badge w">hay sai</span>' : ""}</div><div>${esc(w[2])}</div>${hvLine(w)}${memoLine(w[0])}<div class="e">${esc(w[3] || "")}</div></div>${sayBtn(w[0])}</div>`;
+const wordRow = w => `<div class="wr"><span class="hz">${hzHTML(w[0], w[1])}</span>${picTag(w[0])}<div class="m"><div class="p">${pyHTML(w[1])}${S.known[w[0]] ? '<span class="badge k">đã thuộc</span>' : ""}${S.weak[w[0]] ? '<span class="badge w">hay sai</span>' : ""}</div><div>${esc(w[2])}</div>${hvLine(w)}${memoLine(w[0])}<div class="e">${esc(w[3] || "")}</div></div>${sayBtn(w[0])}</div>`;
 function wordsList() {
   const k = norm(V.q);
   const hit = w => { const s = w.join("|") + "|" + hvOf(w); return norm(s).indexOf(k) >= 0 || norm(s.replace(/[ǖǘǚǜü]/g, "v")).indexOf(k) >= 0; };
@@ -975,7 +978,7 @@ function findWords(q) {
   const k = bare(q); if (!k) return "";
   const seen = {}, hit = everything().filter(w => { if (seen[w[0]]) return false; const ok = w[0] === q.trim() || bare(w[1]) === k || (k.length > 1 && (w[0].indexOf(q.trim()) >= 0 || bare(w[1]).indexOf(k) === 0 || w[2].toLowerCase().indexOf(q.trim().toLowerCase()) >= 0)); if (ok) seen[w[0]] = 1; return ok; });
   hit.sort((a, b) => (a[0] === q.trim() || bare(a[1]) === k ? 0 : 1) - (b[0] === q.trim() || bare(b[1]) === k ? 0 : 1));
-  return hit.slice(0, 8).map(w => `<div class="wr"><div class="m"><div class="hz">${esc(w[0])}</div><div>${pyHTML(w[1])} · ${esc(w[2])}</div></div>${sayBtn(w[0])}<button class="btn ${S.weak[w[0]] ? "good" : "ghost"}" data-act="addw" data-v="${esc(w[0])}">${S.weak[w[0]] ? "✓ Đang ôn" : "+ Ôn"}</button></div>`).join("") || '<p class="mu">Không thấy trong danh sách HSK1–4.</p>';
+  return hit.slice(0, 8).map(w => `<div class="wr">${picTag(w[0])}<div class="m"><div class="hz">${esc(w[0])}</div><div>${pyHTML(w[1])} · ${esc(w[2])}</div></div>${sayBtn(w[0])}<button class="btn ${S.weak[w[0]] ? "good" : "ghost"}" data-act="addw" data-v="${esc(w[0])}">${S.weak[w[0]] ? "✓ Đang ôn" : "+ Ôn"}</button></div>`).join("") || '<p class="mu">Không thấy trong danh sách HSK1–4.</p>';
 }
 function mediaView() {
   const cur = MEDIA.reduce((a, g) => a.concat(g[1]), []).filter(r => r[0] === V.yt)[0];
@@ -1208,7 +1211,7 @@ function toolCard() {
   return `<details class="card set" data-g="pz"${V.open.pz || t ? " open" : ""}><summary><h3>Tách câu và tra nghĩa</h3></summary><p class="mu" style="margin:4px 0 8px">Dán câu tiếng Trung bất kỳ (phim, tin nhắn, sách), app tách thành từ và cho nghĩa. Ở bất kỳ màn nào, bôi đen chữ Hán cũng hiện nghĩa.</p>
   <textarea id="pz" rows="2" lang="zh-CN" placeholder="Dán câu vào đây">${esc(t)}</textarea><div class="row" style="margin-top:8px"><button class="btn primary" data-act="pz">Tách từ</button>${t ? sayBtn(t.replace(/\s/g, ""), "Nghe") : ""}</div>
   ${t ? `<div class="hz sent pz-out">${toksAll(t)}</div>${lookBox()}<div class="words">${list.map(h => { const w = byH(h);
-    return w ? `<div class="wr"><span class="hz">${esc(h)}</span><div class="m"><div class="p">${pyHTML(w[1])}</div><div>${esc(w[2])}</div>${hvLine(w)}${memoLine(h)}</div>${sayBtn(h)}</div>`
+    return w ? `<div class="wr"><span class="hz">${esc(h)}</span>${picTag(h)}<div class="m"><div class="p">${pyHTML(w[1])}</div><div>${esc(w[2])}</div>${hvLine(w)}${memoLine(h)}</div>${sayBtn(h)}</div>`
       : `<div class="wr"><span class="hz">${esc(h)}</span><div class="m"><div class="mu">Chưa có trong HSK1–4${esc(hvGuess(h))}</div><button class="btn ghost" data-act="myadd" data-v="${esc(h)}">+ Thêm vào sổ từ riêng</button></div>${sayBtn(h)}</div>`; }).join("")}</div>` : ""}</details>`;
 }
 function myCard() {
@@ -1230,7 +1233,7 @@ function showPop() {
   if (!p) { p = document.createElement("div"); p.id = "pop"; p.setAttribute("role", "status"); p.addEventListener("mousedown", e => e.preventDefault()); document.body.appendChild(p); }
   const seen = {}, list = splitHan(text).filter(h => !seen[h] && (seen[h] = 1)).slice(0, 6), b = r.getBoundingClientRect(), wd = Math.min(340, innerWidth - 16);
   p.innerHTML = `<div class="pop-h"><span class="hz">${esc(text.length > 14 ? text.slice(0, 14) + "…" : text)}</span>${sayBtn(text.replace(/\s/g, ""))}</div>` + list.map(h => { const w = byH(h), hv = w ? hvOf(w) : "";
-    return `<div class="pop-w"><span class="hz">${esc(h)}</span> ${w ? pyHTML(w[1]) + " · " + esc(w[2]) + (hv ? ` <small class="mu">(${esc(hv)})</small>` : "") : `<span class="mu">chưa có trong kho${esc(hvGuess(h))}</span>`}${memoLine(h)}</div>`; }).join("");
+    return `<div class="pop-w">${picTag(h)}<span class="hz">${esc(h)}</span> ${w ? pyHTML(w[1]) + " · " + esc(w[2]) + (hv ? ` <small class="mu">(${esc(hv)})</small>` : "") : `<span class="mu">chưa có trong kho${esc(hvGuess(h))}</span>`}${memoLine(h)}</div>`; }).join("");
   p.style.width = wd + "px"; p.hidden = false;
   const ph = p.offsetHeight;
   p.style.left = Math.max(8, Math.min(innerWidth - wd - 8, b.left + b.width / 2 - wd / 2)) + "px";
