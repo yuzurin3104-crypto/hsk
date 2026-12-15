@@ -110,6 +110,14 @@ function streak() {
   while (has(d)) { n++; d.setDate(d.getDate() - 1); } return n;
 }
 function accuracy7() { let q = 0, ok = 0; const d = new Date(); for (let k = 0; k < 7; k++) { const L = S.log[iso(d)]; if (L) { q += L.q || 0; ok += L.ok || 0; } d.setDate(d.getDate() - 1); } return q ? Math.round(ok / q * 100) : null; }
+// Kết quả từng kỹ năng theo ngày: log[ngày].sk = { kỹ năng: [đúng, tổng] }.
+function skillLog(k, ok) { if (!k) return; const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }), m = L.sk || (L.sk = {}), p = m[k] || (m[k] = [0, 0]); p[1]++; if (ok) p[0]++; }
+const modeSkill = m => m === "py" ? "t" : m === "listen" || m === "hear" ? "l" : m === "fill" || m === "order" || m === "mock" ? "g" : "v";
+const qSkill = q => q.k === "speak" ? "s" : q.k === "essay" ? "w" : q.k === "dict" ? "l" : q.k === "fill" || q.k === "order" ? "g" : q.k === "type" ? "v"
+  : q.k === "choice" ? (V.ex && V.ex.part === "pair" ? "t" : q.say ? "l" : "g") : q.audio ? "l" : q.k === "passage" ? "r" : "v";
+// Học ở tab nào cũng được tính cho ngày hôm nay trên lộ trình.
+const todayPlan = () => { const t = today(); return plan().some(p => iso(p.date) === t) ? t : null; };
+const todayN = k => (S.log[today()] || {})[k] || 0;
 function step(day, k) {
   if (!day) return; const s = S.steps[day] || (S.steps[day] = {});
   if (s[k]) return; s[k] = 1;
@@ -208,9 +216,49 @@ function todayCard(P) {
     <div class="bar"><i style="width:${Math.round(n / 3 * 100)}%"></i></div>
     ${next ? `<button class="btn primary big-go" data-act="${next[1]}" data-v="${p.d}">▶ ${next[2]}</button>`
       : `<p style="margin:10px 0">Bạn đã học ${run} ngày liên tiếp. Mai quay lại để giữ chuỗi nhé.</p><button class="btn ghost big-go" data-act="tab" data-v="read">Còn hứng? Đọc một bài ngắn</button>`}
+    ${next ? `<p class="mu" style="font-size:13px;margin:8px 0 0">Học ở tab nào cũng được tính: lật 20 thẻ hoặc học xong 1 bài, làm 10 câu kiểm tra, viết 5 chữ.</p>` : ""}
     <div class="week">${week}</div>
     <p class="mu" style="margin:8px 0 0;font-size:14px">⭐ ${xpToday()}/${dgoal()} điểm hôm nay${xpToday() >= dgoal() ? " ✓" : ""}. ${run ? "Chuỗi " + run + " ngày. " : "Học hôm nay để bắt đầu chuỗi ngày. "}<button class="linklike" data-act="phone">Học trên điện thoại hoặc máy khác?</button></p>
   </section>`;
+}
+const SKN = { v: "Từ vựng", t: "Thanh điệu", l: "Nghe", r: "Đọc hiểu", g: "Ngữ pháp, đặt câu", w: "Viết chữ", s: "Nói" };
+const SKA = {
+  v: ["Ôn từ hay sai mỗi ngày, thẻ nào chưa nhớ thì học lại.", "greview", "", "Ôn từ cũ"],
+  t: ["Bấm loa nghe rồi đọc nhại từng từ, để ý màu thanh điệu. Luyện thêm Âm dễ nhầm.", "xset", "pair", "Âm dễ nhầm"],
+  l: ["Nghe chép câu ngắn mỗi ngày. Có thể giảm tốc độ đọc trong Cài đặt.", "xset", "dict", "Nghe chép"],
+  r: ["Đọc một bài ngắn mỗi ngày, gặp từ lạ thì bôi đen để tra.", "tab", "read", "Đọc bài"],
+  g: ["Xem lại mẫu ngữ pháp và luyện phân biệt từ dễ nhầm.", "xset", "confuse", "Từ dễ nhầm"],
+  w: ["Tập viết 5 chữ mỗi ngày, nhìn nét đỏ để viết đúng thứ tự.", "tab", "write", "Tập viết"],
+  s: ["Bấm micro đọc to câu ví dụ trên thẻ từ, đọc chậm và rõ.", "tab", "flashcard", "Thẻ từ"]
+};
+// Gộp kết quả theo kỹ năng trong n ngày gần nhất.
+function skillStats(n) {
+  const r = {}, d = new Date();
+  for (let k = 0; k < n; k++) { const L = S.log[iso(d)]; if (L && L.sk) Object.keys(L.sk).forEach(x => { const p = r[x] || (r[x] = [0, 0]); p[0] += L.sk[x][0]; p[1] += L.sk[x][1]; }); d.setDate(d.getDate() - 1); }
+  return r;
+}
+function adviceCard(P) {
+  const st = skillStats(14), t = today(), keys = Object.keys(SKN);
+  const rate = k => st[k] && st[k][1] >= 5 ? st[k][0] / st[k][1] : null;
+  const rows = keys.map(k => { const r = rate(k); return `<div class="skr"><span>${SKN[k]}</span><div class="bar ${r === null ? "" : r < .6 ? "sk-lo" : r < .8 ? "sk-mid" : "sk-hi"}"><i style="width:${r === null ? 0 : Math.round(r * 100)}%"></i></div><small>${r === null ? (st[k] ? "chưa đủ" : "chưa luyện") : Math.round(r * 100) + "%"}</small></div>`; }).join("");
+  const tips = [];
+  const weak = keys.filter(k => rate(k) !== null && rate(k) < .75).sort((a, b) => rate(a) - rate(b));
+  weak.slice(0, 2).forEach(k => tips.push(["<b>" + SKN[k] + " đang yếu (" + Math.round(rate(k) * 100) + "% đúng).</b> " + SKA[k][0], SKA[k]]));
+  const none = keys.filter(k => !st[k]);
+  if (none.length && none.length < keys.length) tips.push(["<b>Chưa luyện " + none.map(k => SKN[k]).join(", ") + " trong 2 tuần.</b> Thi HSK cần đều các kỹ năng.", SKA[none[0]]]);
+  const late = P.filter(x => iso(x.date) < t && !S.done[iso(x.date)]).length;
+  if (late) tips.push(["<b>Đang trễ " + late + " ngày trên lộ trình.</b> Mỗi ngày làm đủ 3 bước, hoặc đổi ngày kết thúc trong Cài đặt cho vừa sức.", null]);
+  const due = P.filter(x => iso(x.date) <= t && x.k === "new").reduce((a, x) => a.concat(x.list), []), miss = due.filter(w => !S.known[w[0]]).length;
+  if (miss >= 5) tips.push(["<b>Còn " + miss + " từ của các ngày đã qua chưa thuộc.</b> Học bù trước khi sang từ mới.", null]);
+  const wk = Object.keys(S.weak).length; if (wk >= 15) tips.push(["<b>Có " + wk + " từ hay sai.</b> Ôn chúng trước, mỗi lượt 8 từ.", SKA.v]);
+  if (S.wrongq.length >= 10) tips.push(["<b>Sổ câu sai có " + S.wrongq.length + " câu.</b> Làm lại cho tới khi đúng.", [0, "xset", "nb", "Sổ câu sai"]]);
+  const gd = gramDue().length; if (gd) tips.push(["<b>" + gd + " mẫu ngữ pháp tới hạn ôn.</b>", [0, "xset", "gram", "Ôn ngữ pháp"]]);
+  const ex = (S.exams || []).slice(-1)[0], day = P.findIndex(x => iso(x.date) === t);
+  if (day >= 7 && (!ex || (parse(t) - parse(ex.d)) / 864e5 > 7)) tips.push(["<b>Hơn 1 tuần chưa thi thử.</b> Làm 1 đề để biết mình đang ở đâu.", [0, "tab", "quiz", "Thi thử"]]);
+  const total = keys.reduce((a, k) => a + (st[k] ? st[k][1] : 0), 0);
+  if (!total) return `<section class="card advice"><h3>Bạn đang yếu ở đâu?</h3><p class="mu">Chưa có dữ liệu. Học và làm bài vài hôm, app sẽ chấm từng kỹ năng và đưa lời khuyên ở đây.</p></section>`;
+  return `<section class="card advice"><h3>Bạn đang yếu ở đâu?</h3><p class="mu" style="margin:4px 0 8px;font-size:14px">Tính từ ${total} câu và lượt luyện trong 14 ngày qua.</p>${rows}
+    <h4>Lời khuyên</h4>${tips.length ? `<ul class="tips">${tips.slice(0, 4).map(x => `<li>${x[0]}${x[1] ? ` <button class="linklike" data-act="${x[1][1]}" data-v="${x[1][2]}">${x[1][3]} ›</button>` : ""}</li>`).join("")}</ul>` : '<p class="mu">Các kỹ năng đều ổn. Giữ nhịp mỗi ngày và thử đề thi thử.</p>'}</section>`;
 }
 function diaryCard() {
   const t = today(), d = V.hday || t, L = S.log[d] || {}, date = parse(d), h = L.h || {};
@@ -288,7 +336,7 @@ function viewPlan() {
     <textarea id="rs" rows="2" placeholder="Dán mã sao lưu vào đây"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="restore">Khôi phục</button><button class="btn ghost danger" data-act="reset">${V.resetArm ? "Bấm lần nữa để xóa hết" : "Xóa toàn bộ tiến độ"}</button></div></details>`;
 
-  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${diaryCard()}${stats}${badgeCard()}${mile}${set}</div></div>`;
+  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${adviceCard(P)}${diaryCard()}${stats}${badgeCard()}${mile}${set}</div></div>`;
 }
 function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
@@ -317,7 +365,7 @@ function viewCard() {
   const skipped = V.full.filter(x => V.deck.indexOf(x) < 0).length;
   const allBtn = skipped ? `<button class="btn ghost" data-act="deckall">Ôn lại tất cả ${V.full.length} từ</button>` : "";
   if (!w) {
-    if (V.dDay) step(V.dDay, "c");
+    if (V.dDay) step(V.dDay, "c"); else if (n) step(todayPlan(), "c");
     return lvBar() + `${n ? petals() : ""}<section class="card center"><div style="font-size:48px">🎉</div><h2>${n ? `Xong ${n} lượt thẻ` : "Bạn đã thuộc hết bộ này"}</h2>${n ? `<p class="mu">Đã nhớ ${V.sk} · Chưa nhớ ${V.su}</p>` : ""}<div class="row c">${n ? `<button class="btn ghost" data-act="again">Học lại bộ này</button>` : ""}${allBtn}${V.dIdx != null ? `<button class="btn primary" data-act="test" data-v="${V.dIdx}">Kiểm tra ngay</button>` : `<button class="btn primary" data-act="tab" data-v="quiz">Làm kiểm tra</button>`}</div></section>`;
   }
   return lvBar() + `<button class="btn primary go3" data-act="lessonlv" style="margin:0 0 12px">🐼 Học từ mới theo bài (5 từ)</button><div class="deck-h"><span>${esc(V.dTitle)}</span><span>${V.i + 1} / ${n}</span></div><div class="bar"><i style="width:${(V.i / n * 100).toFixed(1)}%"></i></div>
@@ -413,7 +461,7 @@ function viewQuiz() {
   if (!Q) return lvBar() + (V.src === "weak" ? "" : examCard() + moreCard() + assessCard()) + `<section class="card"><h3>Chọn kiểu câu hỏi</h3>${modes}<button class="btn primary" style="width:100%" data-act="qstart">${isSentence(S.qmode) ? "Làm " + (S.qmode === "mock" ? Math.min(25, ST[V.lv].length) : 10) + " câu HSK" + V.lv : V.src === "weak" ? "Kiểm tra từ hay sai" : "Làm 20 câu HSK" + V.lv}</button></section>`;
   const a = Q.items[Q.n];
   if (!a) {
-    if (Q.day) step(Q.day, "t");
+    if (Q.day) step(Q.day, "t"); else if (Q.items.length >= 10) step(todayPlan(), "t");
     const pct = Q.ok / Q.items.length;
     return `${pct >= .7 ? petals() : ""}<section class="card center">${ring(pct, Math.round(pct * 100) + "%", Q.ok + "/" + Q.items.length + " câu")}<h2 style="margin-top:8px">${pct >= .9 ? "Xuất sắc!" : pct >= .7 ? "Tốt lắm!" : pct >= .5 ? "Cố thêm chút nữa" : "Cần ôn lại"}</h2>
       ${Q.parts && !Q.assess ? `<div class="parts">${Object.keys(Q.score).map(k => `<div><b>${Q.score[k][0]}/${Q.score[k][1]}</b><small>${QM[k][0]}</small></div>`).join("")}</div><p class="mu">Thời gian làm: ${Math.floor(Q.secs / 60)} phút ${Q.secs % 60} giây</p>` : ""}
@@ -540,7 +588,8 @@ function nextSection() {
     if (!E.practice) { // luyện đề đã ghi từng câu lúc chấm
       S.exams = (S.exams || []).concat({ d: today(), lv: E.lv, std: E.std, total: E.res.total, max: E.res.max, pass: E.res.pass }).slice(-20);
       const qs = E.secs.reduce((a, p) => a.concat(p.qs), []);
-      qs.forEach(q => { if (!correct(q)) { if (q.k === "type") markBad(q.w[0]); addWrong(q); } });
+      qs.forEach(q => { skillLog(qSkill(q), correct(q)); if (!correct(q)) { if (q.k === "type") markBad(q.w[0]); addWrong(q); } });
+      if (qs.length >= 10) step(todayPlan(), "t");
       gain(Math.round(E.res.total / 10));
       logAct("q", qs.filter(answered).length); logAct("ok", qs.filter(correct).length); save();
     }
@@ -589,8 +638,9 @@ function hint(q) {
 function check(q) {
   if (q.checked || !answered(q)) return;
   q.checked = true; const ok = correct(q);
-  logAct("q"); if (ok) logAct("ok");
-  else { const h = q.k === "type" ? q.w[0] : q.k === "fill" ? q.ans : q.k === "choice" && q.w ? q.w[0] : ""; if (h && byH(h)) markBad(h); addWrong(q); } // vào danh sách ôn từ cũ và sổ câu sai
+  logAct("q"); if (ok) logAct("ok"); skillLog(qSkill(q), ok);
+  if (V.ex && V.ex.secs.reduce((n, p) => n + p.qs.filter(x => x.checked).length, 0) === 10) step(todayPlan(), "t");
+  if (!ok) { const h = q.k === "type" ? q.w[0] : q.k === "fill" ? q.ans : q.k === "choice" && q.w ? q.w[0] : ""; if (h && byH(h)) markBad(h); addWrong(q); } // vào danh sách ôn từ cũ và sổ câu sai
   if (ok) { gain(5); if (q.nb) dropWrong(q.nb); }
   if (q.g) gsched(q.g, ok);
   save(); beep(ok);
@@ -682,7 +732,7 @@ function viewWrite() {
   if (!w) return lvBar() + `<section class="card center">Danh sách trống.</section>`;
   return lvBar() + `<div class="deck-h"><span>${esc(V.wTitle)}</span><span id="wpos">${wPos(w)}</span></div>
   <section class="card"><div class="w-head"><div class="py">${pyHTML(w[1])}</div><div class="vn" style="font-size:17px">${esc(w[2])}</div>${hvLine(w)}</div>
-  <div class="writer" id="hw"></div><p id="hwmsg" class="mu center" style="min-height:1.5em;margin:0"></p>
+  <div class="writer" id="hw"></div><p id="hwmsg" class="mu center" style="min-height:1.5em;margin:0"></p><div id="hso"></div>
   <div class="row c" style="margin-top:10px"><button class="btn ghost" data-act="anim">▶ Xem thứ tự nét</button><button class="btn primary" data-act="hwquiz">${ICON.pen2} Tự viết</button>${sayBtn(w[0])}<button class="btn ghost" data-act="outline">Ẩn/hiện chữ mờ</button></div></section>
   <div class="row"><button class="btn ghost wide" data-act="wprev"${V.wi ? "" : " disabled"}>← Từ trước</button><button class="btn ghost wide" data-act="wnext"${V.wi < V.wl.length - 1 ? "" : " disabled"}>Từ sau →</button></div>
   <p class="mu" style="font-size:14px">Bấm "Tự viết" rồi vẽ từng nét bằng ngón tay hoặc chuột. Sai 3 lần ở một nét, trang sẽ gợi ý nét đúng.</p>`;
@@ -702,6 +752,15 @@ function drawWriter() {
     onLoadCharDataError: () => { const m = $("#hwmsg"); if (m) m.textContent = "Không tải được nét chữ. Kiểm tra mạng rồi mở lại từ này."; },
     charDataLoader: (ch, ok, err) => { loadStrokes(l).then(d => d[ch] ? ok(d[ch]) : err()).catch(err); }
   }));
+  strokeStrip($("#hso"), w);
+}
+// Bảng thứ tự nét: ô thứ i có các nét trước (đậm), nét thứ i (đỏ) và các nét sau (mờ).
+function strokeStrip(el, w) {
+  if (!el) return;
+  loadStrokes(levelOf(w[0])).then(d => {
+    el.innerHTML = Array.from(w[0]).map(c => { const st = d[c] && d[c].strokes; if (!st) return "";
+      return `<div class="sorder" role="img" aria-label="Thứ tự ${st.length} nét của chữ ${esc(c)}">${st.map((p, i) => `<div><svg viewBox="0 0 1024 1024" aria-hidden="true"><g transform="translate(0,900) scale(1,-1)">${st.map((q, j) => `<path class="${j < i ? "" : j === i ? "now" : "rest"}" d="${q}"/>`).join("")}</g></svg><small>${i + 1}</small></div>`).join("")}</div>`; }).join("");
+  }).catch(() => { el.innerHTML = ""; });
 }
 async function animateAll() { if (!writer) return; for (const x of writer) await new Promise(r => x.animateCharacter({ onComplete: r })); }
 function quizAll(k, miss) {
@@ -711,7 +770,10 @@ function quizAll(k, miss) {
     miss += s.totalMistakes;
     if (k + 1 < writer.length) return quizAll(k + 1, miss);
     $("#hwmsg").textContent = miss ? `Xong! Sai ${miss} nét.` : "Hoàn hảo! Không sai nét nào.";
-    if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); gain(3); note("wr", w[0], 1); save(); }
+    skillLog("w", !miss);
+    if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); gain(3); note("wr", w[0], 1); }
+    if (todayN("w") >= 5) step(todayPlan(), "w");
+    save();
     if ($("#wpos") && V.wl[V.wi] === w) $("#wpos").textContent = wPos(w);
     if (V.wDay && V.wl.filter(wrote).length >= Math.min(5, V.wl.length)) step(V.wDay, "w");
   } });
@@ -760,7 +822,7 @@ function introBody(w) {
   const chars = Array.from(w[0]), parts = chars.map(c => RAD.d[c] ? `<div><span class="hz">${esc(c)}</span> = ${Array.from(RAD.d[c]).map(p => `<span class="part">${esc(partName(p))}</span>`).join(" + ")}</div>` : "").join("");
   const seen = {}, kin = everything().filter(x => x[0] !== w[0] && !seen[x[0]] && chars.some(c => x[0].indexOf(c) >= 0) && (seen[x[0]] = 1)).slice(0, 3), ex = EX[w[0]];
   return `<div class="center"><span class="tag">Từ mới</span>${picTag(w[0], "wpic")}<div class="hz xl">${hzHTML(w[0], w[1])}</div><div class="py">${pyHTML(w[1])}</div><div class="vn">${esc(w[2])}</div>${hvLine(w)}${memoLine(w[0])}<div class="ln-b" style="justify-content:center">${sayBtn(w[0])}${micBtn(w[0])}</div></div>
-  <div class="strokes">${chars.map((c, k) => `<div class="box" id="lw${k}"></div>`).join("")}</div><div class="center"><button class="linklike" data-act="lstroke">Xem lại cách viết</button></div>
+  <div class="strokes">${chars.map((c, k) => `<div class="box" id="lw${k}"></div>`).join("")}</div><div id="lso"></div><div class="center"><button class="linklike" data-act="lstroke">Xem lại cách viết</button></div>
   ${parts ? `<div class="info"><b>Ghép chữ để nhớ</b>${parts}</div>` : ""}${radLine(w)}
   ${ex ? `<div class="info"><b>Trong câu</b><div class="hz">${esc(ex[0])}</div><div class="mu">${esc(ex[1])}</div><div class="ln-b">${sayBtn(ex[0])}${micBtn(ex[0])}</div></div>` : ""}
   ${kin.length ? `<div class="info"><b>Từ cùng chữ</b>${kin.map(x => `<div><span class="hz">${esc(x[0])}</span> ${pyHTML(x[1])} · ${esc(x[2])}</div>`).join("")}</div>` : ""}`;
@@ -786,7 +848,7 @@ function lessonEnd() {
     L.saved = true;
     L.words.forEach(w => { if (L.bad[w[0]]) markBad(w[0]); else { markGood(w[0]); S.known[w[0]] = true; } });
     gain(L.xp); logAct("c", L.words.length);
-    if (L.day && L.list.every(w => S.known[w[0]])) step(L.day, "c");
+    if (L.day && L.list.every(w => S.known[w[0]])) step(L.day, "c"); else if (!L.day) step(todayPlan(), "c");
     save(); beep(true);
   }
   const left = L.review ? reviewList().length : L.list.filter(w => !S.known[w[0]]).length;
@@ -809,7 +871,7 @@ function drawLessonStrokes(w) {
   const acc = getComputedStyle(document.documentElement).getPropertyValue("--ac").trim() || "#c0392b";
   LW = chars.map((c, k) => { const el = $("#lw" + k); el.style.width = el.style.height = size + "px";
     return HanziWriter.create(el, c, { width: size, height: size, padding: 6, strokeColor: getComputedStyle(document.body).color, radicalColor: acc, strokeAnimationSpeed: 1.6, delayBetweenStrokes: 90, onLoadCharDataError: () => { el.textContent = c; }, charDataLoader: (ch, ok, err) => { loadStrokes(l).then(d => d[ch] ? ok(d[ch]) : err()).catch(err); } }); });
-  playStrokes();
+  playStrokes(); strokeStrip($("#lso"), w);
 }
 async function playStrokes() { for (const x of LW) await new Promise(r => x.animateCharacter({ onComplete: r })); }
 
@@ -848,13 +910,53 @@ function radLine(w) {
 }
 
 /* ---------- Câu ví dụ và đặt câu ---------- */
+// Bắt vài lỗi hay gặp. shortcut: chỉ là luật đơn giản, không chấm hết ngữ pháp; muốn chấm thật cần dịch vụ AI.
+const MEAS = "个本只张件次位杯瓶块条岁天口辆双家种";
+function sentCheck(h, t) {
+  const bad = [], warn = [], q = t.match(/什么|谁|哪|怎么|几(?!乎)|多少|为什么/);
+  if (t.indexOf(h) < 0) bad.push("Câu chưa có từ " + h + ".");
+  else if (hanN(t) <= h.length) bad.push("Hãy viết thành câu, đừng chỉ chép lại từ.");
+  if (q && /吗/.test(t) && !/知道|告诉|问|记得|明白|清楚|觉得/.test(t)) bad.push("Câu đã có từ hỏi " + q[0] + " thì không thêm 吗 ở cuối.");
+  if (/是(很|非常|太|特别)[\u3400-\u9fff]{1,2}[。！？!?.]?$/.test(t)) bad.push("Trước tính từ không dùng 是. Nói 他很高, không nói 他是很高.");
+  const two = t.match(new RegExp("(^|[^第十])二([" + MEAS + "])"));
+  if (two) bad.push("Trước lượng từ dùng 两, không dùng 二: 两" + two[2] + ".");
+  if (/[a-zA-Z]/.test(t)) warn.push("Câu có chữ cái Latin, hãy gõ bằng chữ Hán.");
+  const odd = splitHan(t).filter(x => !byH(x)).slice(0, 3);
+  if (odd.length) warn.push("Chữ " + odd.join(", ") + " không thuộc từ nào trong HSK1–4. Xem lại có gõ nhầm không.");
+  if (!/[。！？!?.]$/.test(t)) warn.push("Nhớ thêm dấu 。 hoặc ？ ở cuối câu.");
+  return { bad: bad, warn: warn };
+}
+const GROW = [
+  [/昨天|今天|明天|现在|每天|上午|下午|晚上|早上|周末|去年|明年|以前|以后|[点年月号]/, "Thêm thời gian, đặt trước động từ:", "昨天 · 每天 · 周末 · 晚上八点"],
+  [/在/, "Thêm nơi chốn với 在, đặt trước động từ:", "在学校 · 在家 · 在公司"],
+  [/很|非常|太|有点儿|特别|比较|真/, "Thêm mức độ trước tính từ:", "很 · 非常 · 有点儿 · 特别"],
+  [/和|跟|一起/, "Thêm người cùng làm:", "跟朋友一起 · 和妈妈"],
+  [/因为|所以|但是|可是|如果|虽然/, "Nối thêm một vế:", "因为…，所以… · 虽然…，但是… · 如果…，就…"]
+];
+// Câu mẫu có từ này, lấy từ câu ví dụ, câu luyện và bài đọc; ưu tiên câu dài hơn câu của người học.
+function modelSents(h, n) {
+  const seen = {}, out = [], add = (zh, vi) => { zh = zh.replace(/ /g, ""); if (seen[zh] || splitHan(zh).indexOf(h) < 0) return; seen[zh] = 1; out.push([zh, vi]); };
+  if (EX[h]) add(EX[h][0], EX[h][1]);
+  Object.keys(ST || {}).forEach(l => ST[l].forEach(x => add(x[0], x[1])));
+  Object.keys(RD || {}).forEach(l => RD[l].forEach(r => r.s.forEach(x => add(x[1], x[2]))));
+  const longer = out.filter(x => hanN(x[0]) > n).sort((a, b) => hanN(a[0]) - hanN(b[0]));
+  return (longer.length ? longer : out).slice(0, 3);
+}
+function sentHelp(h, t) {
+  const c = sentCheck(h, t), g = c.bad.length ? [] : GROW.filter(x => !x[0].test(t)).slice(0, 3), m = modelSents(h, hanN(t));
+  const li = (a, cls) => a.length ? `<ul${cls ? ` class="${cls}"` : ""}>${a.map(x => `<li>${x}</li>`).join("")}</ul>` : "";
+  return `<div class="info sfb">${c.bad.length ? '<b class="no">✗ Cần sửa</b>' : '<b class="ok">✓ Máy không thấy lỗi hay gặp</b>'}${li(c.bad.map(esc))}${li(c.warn.map(esc), "mu")}
+    ${g.length ? `<b>Viết câu dài hơn</b>${li(g.map(x => esc(x[1]) + ` <span class="hz">${esc(x[2])}</span>`))}` : ""}
+    ${m.length ? `<b>Câu mẫu có ${esc(h)}</b>${m.map(x => `<div class="smod"><span class="hz">${esc(x[0])}</span>${sayBtn(x[0])}<div class="mu">${esc(x[1])}</div></div>`).join("")}` : ""}
+    <p class="mu" style="font-size:13px;margin:6px 0 0">Máy chỉ bắt lỗi chữ và vài lỗi hay gặp, không chấm được hết ngữ pháp.</p></div>`;
+}
 function sentenceBox(w) {
   const h = w[0], x = EX[h], mine = S.mine[h];
   return `<section class="card cx" id="cx" hidden>${x ? `<small class="mu">Câu ví dụ</small><div class="hz">${esc(x[0])}</div><div class="mu">${esc(x[1])}</div><div class="ln-b">${sayBtn(x[0])}${micBtn(x[0])}</div>` : ""}
     <label for="mine" style="display:block;margin-top:12px"><b>Đặt câu của bạn với <span class="hz">${esc(h)}</span></b></label>
     <textarea id="mine" rows="2" lang="zh-CN" placeholder="Gõ một câu tiếng Trung có từ này">${esc(mine || "")}</textarea>
-    <div class="ln-b"><button class="btn ghost" data-act="mine" data-v="${esc(h)}">Lưu câu</button><button class="btn ghost" data-act="sayMine">Nghe câu của tôi</button><span id="mn" class="said" role="status">${mine ? "Đã lưu" : ""}</span></div>
-    <p class="mu" style="font-size:13px;margin:6px 0 0">Máy chỉ kiểm tra câu có chứa từ, không chấm ngữ pháp. So với câu ví dụ ở trên.</p>
+    <div class="ln-b"><button class="btn ghost" data-act="mine" data-v="${esc(h)}">Kiểm tra và lưu</button><button class="btn ghost" data-act="sayMine">Nghe câu của tôi</button><span id="mn" class="said" role="status">${mine ? "Đã lưu" : ""}</span></div>
+    <div id="mnfb" aria-live="polite">${mine ? sentHelp(h, mine) : ""}</div>
     <label for="memo" style="display:block;margin-top:12px"><b>Mẹo nhớ của bạn</b></label>
     <input id="memo" value="${esc(S.memo[h] || "")}" placeholder="Ví dụ: 好 = 女 + 子, có vợ có con là tốt">
     <div class="ln-b"><button class="btn ghost" data-act="memo" data-v="${esc(h)}">Lưu mẹo</button>${x ? report(x[0]) : ""}</div></section>`;
@@ -885,6 +987,7 @@ function listenMe(el) {
     heard = true;
     const alts = Array.from(e.results[0]).map(x => x.transcript);
     const best = alts.map(t => [matchRate(want, t), t]).sort((x, y) => y[0] - x[0])[0];
+    skillLog("s", best[0] >= .6);
     const q = tab === "quiz" && !V.quiz && exQ();
     if (q && q.k === "speak" && q.zh === want) {
       if (q.rate === undefined) { logAct("q"); if (best[0] >= .6) { logAct("ok"); gain(5); } save(); }
@@ -1278,7 +1381,7 @@ function answer(ok) {
   if (Q.hint) Q.hinted = (Q.hinted || 0) + 1;
   if (Q.parts) { const p = Q.score[Q.mode] || (Q.score[Q.mode] = [0, 0]); p[1]++; if (ok) p[0]++; if (Q.n === Q.items.length - 1) Q.secs = Math.round((Date.now() - Q.start) / 1000); }
   if (!isSentence(Q.mode)) { if (!ok) markBad(a[0]); else if (!Q.hint) markGood(a[0]); }
-  logAct("q"); if (ok) { logAct("ok"); gain(2); } save(); say(isSentence(Q.mode) ? sentText(a) : a[0]);
+  logAct("q"); if (ok) { logAct("ok"); gain(2); } skillLog(modeSkill(Q.mode), ok); save(); say(isSentence(Q.mode) ? sentText(a) : a[0]);
   if (Q.assess && Q.n === Q.items.length - 1) S.assess = S.assess.concat({ d: today(), lv: Q.lv, std: S.std, s: skillScore(Q.score) }).slice(-20);
   save(); render();
 }
@@ -1317,7 +1420,7 @@ const ACT = {
     t.pick = +v; const ok = t.opts[t.pick] === t.w;
     if (ok) { L.combo++; L.best = Math.max(L.best, L.combo); L.xp += 10; }
     else { L.combo = 0; L.bad[t.w[0]] = 1; const again = { t: t.t, w: t.w }; lsOptions(again); L.q.splice(L.review ? L.q.length : L.q.length - 1, 0, again); }
-    logAct("q"); if (ok) logAct("ok"); save(); beep(ok); render(); if (t.t !== "listen") say(t.w[0]);
+    logAct("q"); if (ok) logAct("ok"); skillLog(t.t === "listen" ? "l" : "v", ok); save(); beep(ok); render(); if (t.t !== "listen") say(t.w[0]);
   },
   lnext: () => {
     const L = V.ls; if (!L) return; L.i++;
@@ -1373,7 +1476,7 @@ const ACT = {
   playall: () => { const x = RD[V.lesLv][V.les]; say(x.s.map(s => s[1].replace(/ /g, "")).join("")); },
   rq: v => {
     const p = v.split("-").map(Number), x = RD[V.lesLv][V.les]; if (V.rq[p[0]] !== undefined) return;
-    V.rq[p[0]] = p[1];
+    V.rq[p[0]] = p[1]; skillLog("r", p[1] === 0);
     if (Object.keys(V.rq).length === x.q.length) { S.read[V.lesLv + ":" + x.t] = x.q.filter((q, i) => V.rq[i] === 0).length + "/" + x.q.length; note("r", x.t, S.read[V.lesLv + ":" + x.t]); save(); }
     render();
   },
@@ -1388,17 +1491,17 @@ const ACT = {
   },
   flip: (v, el) => { el.classList.toggle("on"); const on = el.classList.contains("on"), cx = $("#cx"); if (on) { say(V.deck[V.i][0]); if (cx) cx.hidden = false; } },
   mine: v => {
-    const text = $("#mine").value.trim(), out = $("#mn");
-    if (text && text.indexOf(v) < 0) { out.textContent = "Câu chưa có từ " + v + "."; out.className = "said no"; return; }
-    if (text && text.replace(/[^\u3400-\u9fff]/g, "").length <= v.length) { out.textContent = "Viết thành câu, đừng chỉ chép lại từ."; out.className = "said no"; return; }
-    if (text) S.mine[v] = text; else delete S.mine[v];
-    save(); out.textContent = text ? "✓ Đã lưu câu" : "Đã xóa câu"; out.className = "said ok";
+    const text = $("#mine").value.trim(), out = $("#mn"), fb = $("#mnfb");
+    if (!text) { delete S.mine[v]; save(); out.textContent = "Đã xóa câu"; out.className = "said ok"; fb.innerHTML = ""; return; }
+    const c = sentCheck(v, text); fb.innerHTML = sentHelp(v, text);
+    if (text.indexOf(v) < 0 || hanN(text) <= v.length) { out.textContent = "Chưa lưu"; out.className = "said no"; return; }
+    S.mine[v] = text; save(); out.textContent = c.bad.length ? "Đã lưu, nên sửa lại" : "✓ Đã lưu câu"; out.className = c.bad.length ? "said no" : "said ok";
   },
   sayMine: () => { const t = $("#mine").value.trim(); if (t) say(t); },
   mark: v => {
     const w = V.deck[V.i]; if (!w) return;
     if (v === "1") { S.known[w[0]] = 1; markGood(w[0]); gain(1); V.sk++; } else { markBad(w[0]); V.deck.push(w); V.su++; }
-    logAct("c"); save(); V.i++; render();
+    logAct("c"); skillLog("v", v === "1"); if (todayN("c") >= 20) step(todayPlan(), "c"); save(); V.i++; render();
   },
   again: () => { V.deck = shuf(V.deck.filter((w, k, a) => a.indexOf(w) === k)); V.i = 0; V.sk = V.su = 0; render(); },
   deckall: () => { V.deck = shuf(V.full); V.i = 0; V.sk = V.su = 0; render(); },

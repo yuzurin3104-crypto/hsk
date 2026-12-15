@@ -336,3 +336,12 @@ textarea.ex-in{resize:vertical;font-size:22px}.ex-in.essay{font-size:19px;text-a
 /* hình minh họa */
 .wpic{display:block;font-size:56px;line-height:1.1;margin:2px 0 6px}
 .wemo{font-size:26px;line-height:1;flex:none;margin-right:6px}.look .wemo,#pop .wemo{font-size:20px}
+/* thứ tự nét, chấm câu tự đặt */
+.sorder{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}.sorder div{display:flex;flex-direction:column;align-items:center}
+.sorder svg{width:46px;height:46px;border:1px solid var(--ln);border-radius:8px;background:var(--card)}.sorder path{fill:var(--tx)}.sorder path.now{fill:var(--ac)}.sorder path.rest{fill:var(--ln)}.sorder small{font-size:11px;color:var(--mu)}
+#lso .sorder svg{width:38px;height:38px}
+.sfb ul{margin:4px 0 8px 18px;padding:0}.sfb .ok{color:var(--ok)}.sfb .no{color:var(--bad)}.sfb .smod{margin:6px 0}.sfb .smod .hz{font-size:18px;margin-right:6px}
+/* điểm yếu, lời khuyên */
+.advice .skr{display:grid;grid-template-columns:112px 1fr auto;align-items:center;gap:8px;margin:6px 0;font-size:14px}.advice .skr .bar{margin:0}.advice .skr small{color:var(--mu);text-align:right;white-space:nowrap}
+.advice .bar.sk-lo i{background:var(--bad)}.advice .bar.sk-mid i{background:var(--gold)}.advice .bar.sk-hi i{background:var(--ok)}
+.advice h4{margin:14px 0 4px}.advice .tips{margin:0;padding-left:18px}.advice .tips li{margin:6px 0;font-size:14px;line-height:1.5}
