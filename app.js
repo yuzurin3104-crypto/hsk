@@ -23,7 +23,12 @@ try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (
 ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine", "gsrs", "mywords", "memo"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
 if (!Array.isArray(S.wrongq)) S.wrongq = [];
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+// Trạng thái đồng bộ tài khoản Google (xem phần Đăng nhập). _t là lúc sửa tiến độ gần nhất, để biết bản nào mới hơn.
+const SYNC = { user: null, t: 0, busy: false, err: "" };
+function save() {
+  S._t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  if (SYNC.user) { clearTimeout(SYNC.h); SYNC.h = setTimeout(() => push().catch(() => { SYNC.err = "Chưa đồng bộ được, thử lại sau."; }), 3000); }
+}
 
 /* ---------- Biểu tượng ---------- */
 const svg = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -331,12 +336,12 @@ function viewPlan() {
     <div class="row"><input type="time" id="rmt" value="20:00" aria-label="Giờ nhắc"><button class="btn ghost" data-act="remind">Tải lịch nhắc</button></div>
     <h4>Học khi không có mạng</h4><p class="mu" style="margin:4px 0 8px">Trang, từ vựng và bài luyện tự lưu sau lần mở đầu. Nét chữ để tập viết thì nặng hơn (HSK1–4 khoảng 4,3 MB), chỉ lưu cấp nào đã mở. Bấm để lưu sẵn cả bốn cấp, nên dùng Wi-Fi.</p>
     <div class="row"><button class="btn ghost" data-act="offline">Tải sẵn nét chữ HSK1–4</button></div>
-    <h4>Sao lưu tiến độ</h4><p class="mu" style="margin:4px 0 8px">Tiến độ chỉ lưu trên trình duyệt này. Muốn chuyển máy: chép mã rồi dán vào máy kia.</p>
+    <h4>Sao lưu tiến độ</h4><p class="mu" style="margin:4px 0 8px">Tiến độ lưu trên trình duyệt này${FB ? ", và lên tài khoản Google nếu bạn đăng nhập" : ""}. Muốn chuyển máy mà không đăng nhập: chép mã rồi dán vào máy kia.</p>
     <div class="row"><button class="btn ghost" data-act="backup">Chép mã sao lưu</button></div>
     <textarea id="rs" rows="2" placeholder="Dán mã sao lưu vào đây"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="restore">Khôi phục</button><button class="btn ghost danger" data-act="reset">${V.resetArm ? "Bấm lần nữa để xóa hết" : "Xóa toàn bộ tiến độ"}</button></div></details>`;
 
-  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${adviceCard(P)}${diaryCard()}${stats}${badgeCard()}${mile}${set}</div></div>`;
+  return `${todayCard(P)}${scene()}<div class="grid2"><div>${review}${hero}${cal}</div><div>${syncCard()}${adviceCard(P)}${diaryCard()}${stats}${badgeCard()}${mile}${set}</div></div>`;
 }
 function bindPlan() {
   const on = (id, f) => { const el = $("#" + id); if (el) el.onchange = f; };
@@ -1374,6 +1379,72 @@ function readyLine(lv) {
   return `<div class="ready"><b>Mức sẵn sàng thi HSK${lv}: ${r}%</b> · ${lab}<div class="bar"><i style="width:${r}%"></i></div><small class="mu">Thuộc ${Math.round(k * 100)}% từ ${lv > 1 ? "HSK1–" + lv : "HSK1"}${e === null ? ", chưa có điểm thi thử nên tối đa 60%" : ", điểm thi thử gần đây " + Math.round(e * 100) + "%"}. Chỉ là ước lượng thô.</small></div>`;
 }
 
+/* ---------- Đăng nhập Google, đồng bộ tiến độ giữa các máy ---------- */
+// Cấu hình dự án Firebase (công khai, không phải mật khẩu). Để null thì không hiện đăng nhập.
+const FB = { apiKey: "AIzaSyAFJSfKVy21pOqzQmjKVvq8RCzmBP0iZxo", authDomain: "hsk-hoc.firebaseapp.com", projectId: "hsk-hoc", appId: "1:220184441005:web:d11ab22a8c70b7053a9624" };
+const FBV = "10.12.2";
+// Gộp tiến độ của hai máy, không làm mất phần đã học ở máy nào. a: máy này, b: bản trên mạng.
+function mergeS(a, b) {
+  const o = JSON.parse(JSON.stringify(a)), nb = (b._t || 0) > (a._t || 0), N = nb ? b : a, O = nb ? a : b, obj = x => x && typeof x === "object" ? x : {};
+  ["std", "goal", "start", "end", "qmode", "dgoal", "cc", "tc", "rate", "seen"].forEach(k => { if (N[k] !== undefined) o[k] = N[k]; });
+  // shortcut: từ đã thuộc, từ hay sai chỉ cộng dồn; bỏ “đã thuộc” ở một máy sẽ bị máy kia đem lại.
+  ["known", "done", "mine", "memo", "mywords", "read", "weak"].forEach(k => { o[k] = Object.assign({}, obj(O[k]), obj(N[k])); });
+  o.steps = {}; [O, N].forEach(x => Object.keys(obj(x.steps)).forEach(d => { o.steps[d] = Object.assign(o.steps[d] || {}, x.steps[d]); }));
+  o.wrote = Object.assign({}, obj(O.wrote)); Object.keys(obj(N.wrote)).forEach(h => { if (!o.wrote[h] || N.wrote[h] > o.wrote[h]) o.wrote[h] = N.wrote[h]; });
+  ["srs", "gsrs"].forEach(k => { o[k] = Object.assign({}, obj(O[k])); Object.keys(obj(N[k])).forEach(h => { const p = o[k][h], q = N[k][h]; if (!p || q[1] > p[1] || (q[1] === p[1] && q[0] >= p[0])) o[k][h] = q; }); });
+  const act = L => L ? (L.c || 0) + (L.q || 0) + (L.w || 0) + (L.xp || 0) : -1;
+  o.log = Object.assign({}, obj(O.log)); Object.keys(obj(N.log)).forEach(d => { if (act(N.log[d]) >= act(o.log[d])) o.log[d] = N.log[d]; });
+  const uniq = (x, y, key) => { const seen = {}; return (x || []).concat(y || []).filter(e => { const k = key(e); return seen[k] ? false : (seen[k] = 1); }); };
+  o.exams = uniq(O.exams, N.exams, JSON.stringify).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0).slice(-20);
+  o.assess = uniq(O.assess, N.assess, JSON.stringify).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
+  o.wrongq = uniq(N.wrongq, O.wrongq, e => e[0]).slice(0, 100);
+  o.xp = Math.max(a.xp || 0, b.xp || 0); o._t = Math.max(a._t || 0, b._t || 0);
+  return o;
+}
+function fbLoad() {
+  if (fbLoad.p) return fbLoad.p;
+  const js = f => new Promise((ok, no) => { const e = document.createElement("script"); e.src = "https://www.gstatic.com/firebasejs/" + FBV + "/" + f; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+  return fbLoad.p = js("firebase-app-compat.js").then(() => js("firebase-auth-compat.js")).then(() => {
+    firebase.initializeApp(FB); const a = firebase.auth();
+    a.onAuthStateChanged(u => { SYNC.user = u; if (u) { localStorage.setItem("hsk14_fb", "1"); pull(); } render(); });
+    return a;
+  }).catch(e => { fbLoad.p = null; throw e; });
+}
+const docURL = () => "https://firestore.googleapis.com/v1/projects/" + FB.projectId + "/databases/(default)/documents/users/" + SYNC.user.uid;
+async function push() {
+  if (!SYNC.user) return;
+  const tk = await SYNC.user.getIdToken();
+  const r = await fetch(docURL(), { method: "PATCH", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { s: { stringValue: JSON.stringify(S) }, t: { integerValue: String(Date.now()) } } }) });
+  if (!r.ok) throw new Error("push " + r.status);
+  SYNC.t = Date.now(); SYNC.err = "";
+}
+async function pull() {
+  if (!SYNC.user || SYNC.busy) return; SYNC.busy = true;
+  try {
+    const r = await fetch(docURL(), { headers: { Authorization: "Bearer " + await SYNC.user.getIdToken() } });
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error("pull " + r.status);
+      const d = await r.json(), remote = JSON.parse(d.fields.s.stringValue);
+      if (!validBackup(remote)) throw new Error("bad");
+      const m = mergeS(S, remote); Object.keys(m).forEach(k => { S[k] = m[k]; });
+      resetCache(); dropLists(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    }
+    await push();
+  } catch (e) { SYNC.err = navigator.onLine === false ? "Đang không có mạng, sẽ đồng bộ khi có mạng." : "Chưa đồng bộ được, thử lại sau."; }
+  SYNC.busy = false; if (tab === "plan") render();
+}
+function syncCard() {
+  if (!FB) return "";
+  const u = SYNC.user;
+  if (!u) return `<section class="card sync"><h3>Giữ tiến độ trên mọi máy</h3><p class="mu" style="margin:4px 0 10px">Đăng nhập Google để lưu tiến độ lên mạng. Mở app ở điện thoại hay máy tính khác, đăng nhập cùng tài khoản là học tiếp, không phải học lại.</p><button class="btn primary" data-act="login">Đăng nhập bằng Google</button></section>`;
+  const at = SYNC.t ? new Date(SYNC.t) : null;
+  return `<section class="card sync"><h3>Tài khoản</h3><p style="margin:4px 0">${esc(u.email || u.displayName || "Đã đăng nhập")}</p><p class="mu" style="margin:0 0 10px;font-size:14px">${SYNC.busy ? "Đang đồng bộ…" : SYNC.err ? esc(SYNC.err) : at ? "Đã đồng bộ lúc " + pad(at.getHours()) + ":" + pad(at.getMinutes()) : "Đang kết nối…"}</p><div class="row"><button class="btn ghost" data-act="syncnow">Đồng bộ ngay</button><button class="btn ghost" data-act="logout">Đăng xuất</button></div></section>`;
+}
+if (FB && localStorage.getItem("hsk14_fb")) fbLoad().catch(() => {});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && SYNC.user) pull(); });
+window.addEventListener("online", () => { if (SYNC.user) pull(); });
+
 /* ---------- Xử lý bấm ---------- */
 function answer(ok) {
   const Q = V.quiz, a = Q.items[Q.n]; Q.right = ok;
@@ -1556,6 +1627,13 @@ const ACT = {
   wprev: () => { V.wi = Math.max(0, V.wi - 1); render(); },
   wnext: () => { V.wi = Math.min(V.wl.length - 1, V.wi + 1); render(); },
   filter: v => { V.filter = v; $("#l").innerHTML = wordsList(); document.querySelectorAll(".pill").forEach(b => b.classList.toggle("on", b.dataset.v === v)); },
+  login: () => {
+    toast("Đang mở cửa sổ đăng nhập…");
+    fbLoad().then(a => { const p = new firebase.auth.GoogleAuthProvider(); return a.signInWithPopup(p).catch(e => { if (/popup-blocked|operation-not-supported/.test(e.code || "")) return a.signInWithRedirect(p); throw e; }); })
+      .catch(e => toast(/popup-closed|cancelled/.test(e.code || "") ? "Đã hủy đăng nhập" : "Không đăng nhập được, kiểm tra mạng rồi thử lại"));
+  },
+  logout: () => { fbLoad().then(a => a.signOut()).then(() => { localStorage.removeItem("hsk14_fb"); SYNC.user = null; SYNC.t = 0; toast("Đã đăng xuất. Tiến độ vẫn còn trên máy này."); render(); }); },
+  syncnow: () => { SYNC.err = ""; pull(); render(); },
   backup: () => {
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
     const fallback = () => { $("#rs").value = code; $("#rs").select(); toast("Hãy tự chép mã trong ô bên dưới"); };
@@ -1567,7 +1645,7 @@ const ACT = {
   },
   reset: () => {
     if (!V.resetArm) { V.resetArm = 1; render(); setTimeout(() => { if (V.resetArm) { V.resetArm = 0; if (tab === "plan") render(); } }, 4000); return; }
-    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine"].forEach(k => S[k] = {}); S.gsrs = {}; S.wrongq = []; S.assess = []; S.exams = []; V.ex = null; S.xp = 0; V.ls = null; dropLists(); save(); toast("Đã xóa tiến độ"); render();
+    V.resetArm = 0; ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine"].forEach(k => S[k] = {}); S.gsrs = {}; S.wrongq = []; S.assess = []; S.exams = []; V.ex = null; S.xp = 0; V.ls = null; dropLists(); save(); if (SYNC.user) push().catch(() => {}); toast("Đã xóa tiến độ"); render();
   }
 };
 document.addEventListener("click", e => {
