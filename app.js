@@ -18,7 +18,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, dgoal: 50, cc: "zh", tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, unk: {}, dgoal: 50, cc: "zh", tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine", "gsrs", "mywords", "memo"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
@@ -106,7 +106,7 @@ function schedule(h, ok) {
 const dueList = () => { const t = today(), seen = {}; return everything().filter(w => { const h = w[0], c = S.srs[h]; if (seen[h]) return false; seen[h] = 1; return c ? c[1] <= t : !!S.known[h]; }).sort((a, b) => (S.srs[a[0]] || ["", ""])[1].localeCompare((S.srs[b[0]] || ["", ""])[1])); };
 // Nhật ký theo ngày: h = từ (1 nhớ, 0 còn sai, tính lần sau cùng), wr = chữ đã viết, r = bài đọc và điểm.
 function note(k, key, v) { const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }); (L[k] || (L[k] = {}))[key] = v; }
-const markBad = h => { S.weak[h] = (S.weak[h] || 0) + 1; delete S.known[h]; schedule(h, false); note("h", h, 0); };
+const markBad = h => { S.weak[h] = (S.weak[h] || 0) + 1; delete S.known[h]; (S.unk || (S.unk = {}))[h] = Date.now(); schedule(h, false); note("h", h, 0); };
 const markGood = h => { if (S.weak[h]) { S.weak[h]--; if (!S.weak[h]) delete S.weak[h]; } schedule(h, true); note("h", h, 1); };
 function logAct(k, n) { const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }); L[k] = (L[k] || 0) + (n == null ? 1 : n); }
 function streak() {
@@ -119,7 +119,7 @@ function accuracy7() { let q = 0, ok = 0; const d = new Date(); for (let k = 0; 
 function skillLog(k, ok) { if (!k) return; const L = S.log[today()] || (S.log[today()] = { c: 0, q: 0, ok: 0, w: 0 }), m = L.sk || (L.sk = {}), p = m[k] || (m[k] = [0, 0]); p[1]++; if (ok) p[0]++; }
 const modeSkill = m => m === "py" ? "t" : m === "listen" || m === "hear" ? "l" : m === "fill" || m === "order" || m === "mock" ? "g" : "v";
 const qSkill = q => q.k === "speak" ? "s" : q.k === "essay" ? "w" : q.k === "dict" ? "l" : q.k === "fill" || q.k === "order" ? "g" : q.k === "type" ? "v"
-  : q.k === "choice" ? (V.ex && V.ex.part === "pair" ? "t" : q.say ? "l" : "g") : q.audio ? "l" : q.k === "passage" ? "r" : "v";
+  : q.k === "choice" ? (V.ex && (V.ex.part === "pair" || V.ex.part === "tone") ? "t" : q.say ? "l" : "g") : q.audio ? "l" : q.k === "passage" ? "r" : "v";
 // Học ở tab nào cũng được tính cho ngày hôm nay trên lộ trình.
 const todayPlan = () => { const t = today(); return plan().some(p => iso(p.date) === t) ? t : null; };
 const todayN = k => (S.log[today()] || {})[k] || 0;
@@ -229,12 +229,12 @@ function todayCard(P) {
 const SKN = { v: "Từ vựng", t: "Thanh điệu", l: "Nghe", r: "Đọc hiểu", g: "Ngữ pháp, đặt câu", w: "Viết chữ", s: "Nói" };
 const SKA = {
   v: ["Ôn từ hay sai mỗi ngày, thẻ nào chưa nhớ thì học lại.", "greview", "", "Ôn từ cũ"],
-  t: ["Bấm loa nghe rồi đọc nhại từng từ, để ý màu thanh điệu. Luyện thêm Âm dễ nhầm.", "xset", "pair", "Âm dễ nhầm"],
+  t: ["Nghe từ rồi đoán dấu thanh, bấm loa đọc nhại theo. Sau đó luyện Âm dễ nhầm.", "xset", "tone", "Nghe thanh điệu"],
   l: ["Nghe chép câu ngắn mỗi ngày. Có thể giảm tốc độ đọc trong Cài đặt.", "xset", "dict", "Nghe chép"],
   r: ["Đọc một bài ngắn mỗi ngày, gặp từ lạ thì bôi đen để tra.", "tab", "read", "Đọc bài"],
   g: ["Xem lại mẫu ngữ pháp và luyện phân biệt từ dễ nhầm.", "xset", "confuse", "Từ dễ nhầm"],
   w: ["Tập viết 5 chữ mỗi ngày, nhìn nét đỏ để viết đúng thứ tự.", "tab", "write", "Tập viết"],
-  s: ["Bấm micro đọc to câu ví dụ trên thẻ từ, đọc chậm và rõ.", "tab", "flashcard", "Thẻ từ"]
+  s: ["Nghe mẫu rồi bấm micro đọc to từng câu, đọc chậm và rõ.", "xset", "speak", "Nói theo"]
 };
 // Gộp kết quả theo kỹ năng trong n ngày gần nhất.
 function skillStats(n) {
@@ -851,7 +851,7 @@ function lessonEnd() {
   const L = V.ls;
   if (!L.saved) {
     L.saved = true;
-    L.words.forEach(w => { if (L.bad[w[0]]) markBad(w[0]); else { markGood(w[0]); S.known[w[0]] = true; } });
+    L.words.forEach(w => { if (L.bad[w[0]]) markBad(w[0]); else { markGood(w[0]); S.known[w[0]] = Date.now(); } });
     gain(L.xp); logAct("c", L.words.length);
     if (L.day && L.list.every(w => S.known[w[0]])) step(L.day, "c"); else if (!L.day) step(todayPlan(), "c");
     save(); beep(true);
@@ -1286,6 +1286,8 @@ const SETS = {
     return a.concat(g[3].b.map(b => choiceQ({ task: "Ngữ pháp · " + g[0], ask: b[0].replace(/_{2,}/g, "＿＿"), tr: b[1], ans: b[2][0], wrong: b[2].slice(1), why: g[0] + ". Ví dụ: " + g[1] + " (" + g[2] + ")", g: k, hz: true }))); }, []), "Chưa có mẫu ngữ pháp nào tới hạn ôn. Mẫu được tính là đã học sau ngày của nó trên lộ trình, hoặc khi bạn làm bài tập ở mục Ngữ pháp."],
   dict: ["Nghe chép", lv => shuf(ST[lv]).slice(0, 8).map(x => ({ k: "dict", zh: sentText(x), tr: x[1], text: "" }))],
   pair: ["Âm dễ nhầm", pairQs, "Chưa tìm được cặp từ nào ở cấp này."],
+  tone: ["Nghe thanh điệu", lv => shuf(lvl(lv)).filter(w => w[1].split(/\s+/).length <= 2).slice(0, 10).map(w => choiceQ({ task: "Nghe rồi chọn pinyin đúng thanh", say: w[0], ans: w[1], wrong: toneVariants(w[1]).slice(0, 3), w, tr: w[0] + " " + w[1] + ": " + w[2] }))],
+  speak: ["Nói theo", lv => speakSet(lv).qs, "Cấp này chưa có câu mẫu."],
   pic: ["Nhìn tranh", lv => picQs(lv, 10), "Chưa có tranh cho cấp này."],
   confuse: ["Từ dễ nhầm", () => shuf((XT.confuse || []).reduce((a, g) => a.concat(g.q.map(x => choiceQ({ task: "Từ dễ nhầm · " + g.t, ask: x[0], tr: x[1], ans: x[2], wrong: x[3], why: x[4], tip: g.g, hz: true }))), [])).slice(0, 10)],
   measure: ["Lượng từ", () => shuf(XT.measure || []).slice(0, 10).map(x => choiceQ({ task: "Chọn lượng từ đúng", ask: x[0], tr: x[1], ans: x[2], wrong: x[3], why: x[4], hz: true }))],
@@ -1306,6 +1308,8 @@ function moreCard() {
     b("gram", "📐 Ôn ngữ pháp", gd ? gd + " mẫu tới hạn" : "Chưa có mẫu tới hạn"),
     b("dict", "✍️ Nghe chép", "Nghe câu rồi gõ lại"),
     b("pair", "👂 Âm dễ nhầm", "zh/j, n/l, an/ang…"),
+    b("tone", "🎵 Nghe thanh điệu", "Nghe từ, chọn dấu thanh"),
+    b("speak", "🎤 Nói theo", SR ? "Đọc to câu mẫu, máy chấm" : "Cần Chrome hoặc Edge để chấm"),
     b("pic", "🖼️ Nhìn tranh", "Nghe từ, chọn tranh"),
     b("confuse", "⚖️ Từ dễ nhầm", "不/没, 的/得/地…"),
     b("measure", "🔢 Lượng từ", "个, 本, 张, 条…"),
@@ -1387,8 +1391,10 @@ const FBV = "10.12.2";
 function mergeS(a, b) {
   const o = JSON.parse(JSON.stringify(a)), nb = (b._t || 0) > (a._t || 0), N = nb ? b : a, O = nb ? a : b, obj = x => x && typeof x === "object" ? x : {};
   ["std", "goal", "start", "end", "qmode", "dgoal", "cc", "tc", "rate", "seen"].forEach(k => { if (N[k] !== undefined) o[k] = N[k]; });
-  // shortcut: từ đã thuộc, từ hay sai chỉ cộng dồn; bỏ “đã thuộc” ở một máy sẽ bị máy kia đem lại.
   ["known", "done", "mine", "memo", "mywords", "read", "weak"].forEach(k => { o[k] = Object.assign({}, obj(O[k]), obj(N[k])); });
+  // known[h] là lúc đánh dấu thuộc (bản cũ lưu true/1, coi như rất cũ); unk[h] là lúc bỏ thuộc. Cái nào sau thì thắng.
+  o.unk = Object.assign({}, obj(O.unk)); Object.keys(obj(N.unk)).forEach(h => { if (!(o.unk[h] >= N.unk[h])) o.unk[h] = N.unk[h]; });
+  Object.keys(o.known).forEach(h => { const v = [O.known, N.known].map(x => obj(x)[h]).filter(t => typeof t === "number" && t > 1); if (o.unk[h] > Math.max.apply(null, [0].concat(v))) delete o.known[h]; else if (v.length) o.known[h] = Math.max.apply(null, v); });
   o.steps = {}; [O, N].forEach(x => Object.keys(obj(x.steps)).forEach(d => { o.steps[d] = Object.assign(o.steps[d] || {}, x.steps[d]); }));
   o.wrote = Object.assign({}, obj(O.wrote)); Object.keys(obj(N.wrote)).forEach(h => { if (!o.wrote[h] || N.wrote[h] > o.wrote[h]) o.wrote[h] = N.wrote[h]; });
   ["srs", "gsrs"].forEach(k => { o[k] = Object.assign({}, obj(O[k])); Object.keys(obj(N[k])).forEach(h => { const p = o[k][h], q = N[k][h]; if (!p || q[1] > p[1] || (q[1] === p[1] && q[0] >= p[0])) o[k][h] = q; }); });
@@ -1571,7 +1577,7 @@ const ACT = {
   sayMine: () => { const t = $("#mine").value.trim(); if (t) say(t); },
   mark: v => {
     const w = V.deck[V.i]; if (!w) return;
-    if (v === "1") { S.known[w[0]] = 1; markGood(w[0]); gain(1); V.sk++; } else { markBad(w[0]); V.deck.push(w); V.su++; }
+    if (v === "1") { S.known[w[0]] = Date.now(); markGood(w[0]); gain(1); V.sk++; } else { markBad(w[0]); V.deck.push(w); V.su++; }
     logAct("c"); skillLog("v", v === "1"); if (todayN("c") >= 20) step(todayPlan(), "c"); save(); V.i++; render();
   },
   again: () => { V.deck = shuf(V.deck.filter((w, k, a) => a.indexOf(w) === k)); V.i = 0; V.sk = V.su = 0; render(); },
