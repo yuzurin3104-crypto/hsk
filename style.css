@@ -174,7 +174,7 @@ kbd{border:1px solid var(--ln);border-bottom-width:2px;border-radius:5px;padding
 .score{font-size:44px;font-weight:700}
 
 /* ===== Tập viết ===== */
-.writer{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0}
+.writer{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0}.writer .box{touch-action:none;-webkit-user-select:none;user-select:none}
 .box{border:1px solid var(--ln);border-radius:14px;background:
   linear-gradient(var(--ln),var(--ln)) center/100% 1px no-repeat,
   linear-gradient(90deg,var(--ln),var(--ln)) center/1px 100% no-repeat,var(--bg)}

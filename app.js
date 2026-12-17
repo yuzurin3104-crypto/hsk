@@ -18,7 +18,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.ad
 
 /* ---------- Trạng thái lưu trong trình duyệt (giữ nguyên key để không mất tiến độ cũ) ---------- */
 const KEY = "hsk14";
-const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, unk: {}, dgoal: 50, cc: "zh", tc: true, rate: 0.8 };
+const S = { std: "n", goal: 3, start: "2026-12-13", end: "2027-01-11", done: {}, known: {}, weak: {}, qmode: "hv", steps: {}, log: {}, wrote: {}, srs: {}, read: {}, mine: {}, xp: 0, assess: [], exams: [], gsrs: {}, wrongq: [], mywords: {}, memo: {}, unk: {}, voice: "", dgoal: 50, cc: "zh", tc: true, rate: 0.8 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 ["done", "known", "weak", "steps", "log", "wrote", "srs", "read", "mine", "gsrs", "mywords", "memo"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
 if (!Array.isArray(S.assess)) S.assess = [];
@@ -79,11 +79,14 @@ function toneVariants(p) {
 }
 
 /* ---------- Phát âm ---------- */
-let zhVoice = null;
+let zhVoice = null, ZV = [];
+// Giọng tự nhiên (Natural/Online, Google, Xiaoxiao…) lên trước; giọng robot cũ (Huihui, Kangkang) xuống cuối.
+const vScore = x => (/natural|neural|online/i.test(x.name) ? 8 : 0) + (/google/i.test(x.name) ? 4 : 0) + (/xiaoxiao|xiaoyi|yunxi|yunjian|tingting|lili|meijia|yaoyao|yu-shu/i.test(x.name) ? 2 : 0) + (/zh[-_]CN/i.test(x.lang) ? 1 : 0) - (/huihui|kangkang/i.test(x.name) ? 3 : 0);
 function pickVoice() {
   try {
     const v = speechSynthesis.getVoices();
-    zhVoice = v.find(x => /zh[-_]CN/i.test(x.lang)) || v.find(x => /^(zh|cmn)/i.test(x.lang)) || null;
+    ZV = v.filter(x => /^(zh|cmn)/i.test(x.lang) && !/HK|TW|yue/i.test(x.lang)).sort((a, b) => vScore(b) - vScore(a));
+    zhVoice = ZV.filter(x => x.name === S.voice)[0] || ZV[0] || null;
     const b = $("#voice"); b.hidden = !(v.length && !zhVoice);
     b.textContent = "Máy này chưa có giọng đọc tiếng Trung nên nút nghe có thể không kêu. Thêm giọng Trung (Quan Thoại) trong phần cài đặt ngôn ngữ hoặc giọng nói của máy.";
   } catch (e) {}
@@ -332,6 +335,7 @@ function viewPlan() {
     <label class="chk"><input type="checkbox" id="tc"${S.tc ? " checked" : ""}> Tô màu chữ theo thanh điệu <span class="t1">1</span> <span class="t2">2</span> <span class="t3">3</span> <span class="t4">4</span> <span class="t5">nhẹ</span></label>
     <label>Mục tiêu điểm mỗi ngày<select id="dg">${[20, 50, 100, 200].map(n => `<option value="${n}"${dgoal() === n ? " selected" : ""}>${n} điểm</option>`).join("")}</select></label>
     <label>Tốc độ đọc: <span id="rv">${S.rate}</span><input type="range" id="rate" min="0.5" max="1.1" step="0.1" value="${S.rate}"></label>
+    ${ZV.length > 1 ? `<label>Giọng đọc (chọn giọng dễ nghe nhất)<select id="vsel">${ZV.map(x => `<option${zhVoice === x ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
     <h4>Nhắc học mỗi ngày</h4><p class="mu" style="margin:4px 0 8px">Tải một lịch nhắc rồi mở bằng ứng dụng Lịch trên điện thoại hoặc máy tính. Nhắc đến ngày kết thúc lộ trình.</p>
     <div class="row"><input type="time" id="rmt" value="20:00" aria-label="Giờ nhắc"><button class="btn ghost" data-act="remind">Tải lịch nhắc</button></div>
     <h4>Học khi không có mạng</h4><p class="mu" style="margin:4px 0 8px">Trang, từ vựng và bài luyện tự lưu sau lần mở đầu. Nét chữ để tập viết thì nặng hơn (HSK1–4 khoảng 4,3 MB), chỉ lưu cấp nào đã mở. Bấm để lưu sẵn cả bốn cấp, nên dùng Wi-Fi.</p>
@@ -358,6 +362,7 @@ function bindPlan() {
   on("dg", e => { S.dgoal = +e.target.value; save(); render(); });
   const d = $("details.set"); if (d) d.ontoggle = () => { V.setOpen = d.open; };
   const r = $("#rate"); if (r) r.oninput = e => { S.rate = +e.target.value; $("#rv").textContent = S.rate; save(); };
+  const vs = $("#vsel"); if (vs) vs.onchange = e => { S.voice = e.target.value; save(); pickVoice(); say("你好，我们一起学中文吧。"); };
 }
 
 /* ---------- Màn: Thẻ từ ---------- */
@@ -770,11 +775,18 @@ function strokeStrip(el, w) {
 async function animateAll() { if (!writer) return; for (const x of writer) await new Promise(r => x.animateCharacter({ onComplete: r })); }
 function quizAll(k, miss) {
   k = k || 0; miss = miss || 0; if (!writer || !writer[k]) return; const w = V.wl[V.wi];
-  $("#hwmsg").textContent = writer.length > 1 ? `Viết chữ ${k + 1}/${writer.length}` : "Viết từng nét theo đúng thứ tự";
-  writer[k].quiz({ showHintAfterMisses: 3, onComplete: s => {
+  $("#hwmsg").textContent = (writer.length > 1 ? `Chữ ${k + 1}/${writer.length}: v` : "V") + "ẽ nét đầu tiên vào ô (bằng ngón tay hoặc chuột). Mỗi nét sẽ báo đúng hay sai.";
+  $("#hwmsg").className = "mu center";
+  const msg = (t, c) => { const m = $("#hwmsg"); if (m) { m.textContent = t; m.className = "center said " + c; } };
+  const box = $("#hb" + k); if (box && box.scrollIntoView && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "center" });
+  const nn = (writer.length > 1 ? "chữ " + (k + 1) + ", " : "");
+  writer[k].quiz({ showHintAfterMisses: 3,
+    onCorrectStroke: s => { msg("✓ Đúng " + nn + "nét " + (s.strokeNum + 1) + "/" + (s.strokeNum + 1 + s.strokesRemaining) + (s.strokesRemaining ? ". Viết nét tiếp theo." : ""), "ok"); beep(true); },
+    onMistake: s => { msg("✗ Sai " + nn + "nét " + (s.strokeNum + 1) + (s.mistakesOnStroke >= 3 ? ". Nhìn nét gợi ý đang nháy rồi vẽ theo." : ". Vẽ lại nét này (sai 3 lần sẽ có gợi ý)."), "no"); beep(false); },
+    onComplete: s => {
     miss += s.totalMistakes;
     if (k + 1 < writer.length) return quizAll(k + 1, miss);
-    $("#hwmsg").textContent = miss ? `Xong! Sai ${miss} nét.` : "Hoàn hảo! Không sai nét nào.";
+    msg(miss ? `Xong! Sai ${miss} lần. Bấm "Tự viết" để viết lại.` : "✓ Hoàn hảo! Viết đúng hết các nét.", miss ? "mid" : "ok");
     skillLog("w", !miss);
     if (!wrote(w)) { S.wrote[w[0]] = today(); logAct("w"); gain(3); note("wr", w[0], 1); }
     if (todayN("w") >= 5) step(todayPlan(), "w");
@@ -1411,8 +1423,8 @@ function fbLoad() {
   if (fbLoad.p) return fbLoad.p;
   const js = f => new Promise((ok, no) => { const e = document.createElement("script"); e.src = "https://www.gstatic.com/firebasejs/" + FBV + "/" + f; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
   return fbLoad.p = js("firebase-app-compat.js").then(() => js("firebase-auth-compat.js")).then(() => {
-    firebase.initializeApp(FB); const a = firebase.auth();
-    a.onAuthStateChanged(u => { SYNC.user = u; if (u) { localStorage.setItem("hsk14_fb", "1"); pull(); } render(); });
+    firebase.initializeApp(FB); const a = fbLoad.a = firebase.auth();
+    a.onAuthStateChanged(u => { const was = !!SYNC.user; SYNC.user = u; if (u) { localStorage.setItem("hsk14_fb", "1"); pull(); } if (was !== !!u) render(); });
     return a;
   }).catch(e => { fbLoad.p = null; throw e; });
 }
@@ -1447,7 +1459,8 @@ function syncCard() {
   const at = SYNC.t ? new Date(SYNC.t) : null;
   return `<section class="card sync"><h3>Tài khoản</h3><p style="margin:4px 0">${esc(u.email || u.displayName || "Đã đăng nhập")}</p><p class="mu" style="margin:0 0 10px;font-size:14px">${SYNC.busy ? "Đang đồng bộ…" : SYNC.err ? esc(SYNC.err) : at ? "Đã đồng bộ lúc " + pad(at.getHours()) + ":" + pad(at.getMinutes()) : "Đang kết nối…"}</p><div class="row"><button class="btn ghost" data-act="syncnow">Đồng bộ ngay</button><button class="btn ghost" data-act="logout">Đăng xuất</button></div></section>`;
 }
-if (FB && localStorage.getItem("hsk14_fb")) fbLoad().catch(() => {});
+// Tải sẵn bộ đăng nhập để lúc bấm nút mở được cửa sổ ngay (điện thoại chặn cửa sổ mở chậm sau khi bấm).
+if (FB) { if (localStorage.getItem("hsk14_fb")) fbLoad().catch(() => {}); else setTimeout(() => { if (navigator.onLine) fbLoad().catch(() => {}); }, 2500); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && SYNC.user) pull(); });
 window.addEventListener("online", () => { if (SYNC.user) pull(); });
 
@@ -1634,9 +1647,11 @@ const ACT = {
   wnext: () => { V.wi = Math.min(V.wl.length - 1, V.wi + 1); render(); },
   filter: v => { V.filter = v; $("#l").innerHTML = wordsList(); document.querySelectorAll(".pill").forEach(b => b.classList.toggle("on", b.dataset.v === v)); },
   login: () => {
-    toast("Đang mở cửa sổ đăng nhập…");
-    fbLoad().then(a => { const p = new firebase.auth.GoogleAuthProvider(); return a.signInWithPopup(p).catch(e => { if (/popup-blocked|operation-not-supported/.test(e.code || "")) return a.signInWithRedirect(p); throw e; }); })
-      .catch(e => toast(/popup-closed|cancelled/.test(e.code || "") ? "Đã hủy đăng nhập" : "Không đăng nhập được, kiểm tra mạng rồi thử lại"));
+    // Không dùng redirect: trên github.io trình duyệt điện thoại chặn lưu trữ bên thứ ba, quay về sẽ như chưa đăng nhập.
+    const go = a => a.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    const fail = e => { const c = e && e.code || ""; toast(/popup-closed|cancelled/.test(c) ? "Đã hủy đăng nhập" : /popup-blocked/.test(c) ? "Trình duyệt chặn cửa sổ đăng nhập. Bấm nút Đăng nhập lần nữa." : "Không đăng nhập được, kiểm tra mạng rồi thử lại"); };
+    if (fbLoad.a) return go(fbLoad.a).catch(fail);
+    toast("Đang tải phần đăng nhập…"); fbLoad().then(go).catch(fail);
   },
   logout: () => { fbLoad().then(a => a.signOut()).then(() => { localStorage.removeItem("hsk14_fb"); SYNC.user = null; SYNC.t = 0; toast("Đã đăng xuất. Tiến độ vẫn còn trên máy này."); render(); }); },
   syncnow: () => { SYNC.err = ""; pull(); render(); },
