@@ -1510,7 +1510,7 @@ const ACT = {
     t.pick = +v; const ok = t.opts[t.pick] === t.w;
     if (ok) { L.combo++; L.best = Math.max(L.best, L.combo); L.xp += 10; }
     else { L.combo = 0; L.bad[t.w[0]] = 1; const again = { t: t.t, w: t.w }; lsOptions(again); L.q.splice(L.review ? L.q.length : L.q.length - 1, 0, again); }
-    logAct("q"); if (ok) logAct("ok"); skillLog(t.t === "listen" ? "l" : "v", ok); save(); beep(ok); render(); if (t.t !== "listen") say(t.w[0]);
+    logAct("q"); if (ok) logAct("ok"); skillLog(t.t === "listen" ? "l" : "v", ok); save(); beep(ok); render(); if (t.t !== "listen") say(t.t === "fill" ? EX[t.w[0]][0] : t.w[0]);
   },
   lnext: () => {
     const L = V.ls; if (!L) return; L.i++;
@@ -1541,7 +1541,12 @@ const ACT = {
   mydel: v => { if (V.mydel !== v) { V.mydel = v; return render(); } delete S.mywords[v]; V.mydel = null; resetCache(); save(); render(); },
   mystudy: () => startDeck(Object.keys(S.mywords).map(byH).filter(Boolean), "Sổ từ riêng"),
   memo: v => { const t = $("#memo").value.trim(); if (t) S.memo[v] = t; else delete S.memo[v]; save(); toast(t ? "Đã lưu mẹo nhớ" : "Đã xóa mẹo nhớ"); },
-  xpick: v => { const q = exQ(); if (!q || q.checked) return; q.pick = +v; if (V.ex.practice) check(q); render(); },
+  xpick: v => {
+    const q = exQ(); if (!q || q.checked) return; q.pick = +v; if (V.ex.practice) check(q); render();
+    // Câu điền từ: chấm xong đọc lại cả câu đã điền đúng (đợi tiếng bíp xong). Thi thật thì không đọc để khỏi lộ đáp án.
+    const full = q.k === "fill" ? sentText(q.x) : q.k === "choice" && q.ask && q.ask.indexOf("＿＿") >= 0 ? q.ask.replace("＿＿", q.ans) : "";
+    if (V.ex.practice && full) setTimeout(() => say(full), 350);
+  },
   xplay: () => { const q = exQ(); if (!q || (!V.ex.practice && (q.plays || 0) >= 2)) return; q.plays = (q.plays || 0) + 1; say(audioText(q)); render(); },
   xtile: v => { const q = exQ(); if (q && !q.checked) { q.line.push(+v); render(); } },
   xuntile: v => { const q = exQ(); if (q && !q.checked) { q.line = q.line.filter(k => k !== +v); render(); } },
